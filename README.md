@@ -1,20 +1,20 @@
 # MBD Copilot
 
-MBD Copilot 是一个嵌入在 MATLAB 桌面环境中的 AI 助手，专为 Model-Based Design (MBD) 工作流程设计。它通过 Claude API 和 MATLAB MCP (Model Context Protocol) 提供智能的 MATLAB 和 Simulink 支持。
+MBD Copilot 是一个嵌入在 MATLAB 桌面环境中的 AI 助手，专为 Model-Based Design (MBD) 工作流程设计。它通过 Claude API调用LLM的能力， 通过 MATLAB MCP (Model Context Protocol) 接口，驱动 MATLAB 和 Simulink 工具进行建模辅助。
 
 ## 功能特性
 
-- 🤖 **AI 驱动的对话界面** - 基于 Claude API 的自然语言交互
-- 🔧 **MATLAB MCP 集成** - 通过 MCP 协议直接控制 MATLAB 和 Simulink
-- 💬 **实时代码执行** - 在对话中直接运行 MATLAB 代码
-- 🎨 **现代化 UI** - 深色主题的聊天界面，类似 Simulink Copilot
-- 📝 **会话管理** - 支持多会话和历史记录
+- 🤖 **AI 驱动的对话界面** - 仿造Simulink Copilot界面风格实现AI Chat
+- 🔧 **MATLAB MCP 集成** - 通过 MATLAB MCP core server 接口直接控制 MATLAB 和 Simulink
+- 💬 **实时代码执行** - 在对话中驱动 Simulink窗口的操作
+- 🎨 **现代化 UI** - 支持亮色/暗色主题切换的聊天界面，类似 Simulink Copilot
+- 📝 **会话管理** - 支持多会话切换、历史记录保存和加载
 
 ## 系统要求
 
 - MATLAB R2020b 或更高版本
 - Windows / macOS / Linux
-- Claude API 密钥（Anthropic）
+- Claude API 密钥（Anthropic或第三方分发平台）
 - MATLAB MCP Core Server
 
 ## 安装
@@ -69,6 +69,7 @@ MBDCopilot.run()
 - **MCP Binary Path**: MCP 服务器二进制文件的完整路径
 - **MATLAB Root** (可选): MATLAB 安装路径
 - **Display Mode**: `desktop` 或 `nodesktop`
+- **Theme**: `dark` 或 `light` (UI 主题)
 
 ## 使用方法
 
@@ -87,16 +88,31 @@ MBDCopilot.run()
 ```
 
 ```
-帮我分析这段代码的性能
+帮我分析这个simulink模型的功能
 ```
 
 ```
 如何使用 Stateflow 实现状态机？
 ```
 
+```
+创建一个PID模型
+```
+
 ### 附加 Simulink 模型
 
-点击 **Attach Model** 按钮，选择当前打开的 Simulink 模型，AI 将能够访问模型信息。
+点击 **Attach Simulink Model** 按钮，选择当前打开的 Simulink 模型，AI 将能够访问模型信息。
+
+### 会话管理
+
+- **新建会话**: 点击 `+ New Session` 按钮创建新会话
+- **切换会话**: 在左侧会话列表中点击选择历史会话
+- **删除会话**: 选择会话后点击 `Delete Session` 按钮
+- 会话自动保存在 `<prefdir>/MBDCopilot/sessions/` 目录
+
+### 主题切换
+
+在 Settings 中选择 `Theme` 为 `dark` 或 `light` 来切换界面主题。
 
 ## 故障排查
 
@@ -138,12 +154,14 @@ MBD-Copilot/
 │       ├── MCPBridge.m       # MCP 协议桥接
 │       ├── AgentLoop.m       # Agent 循环逻辑
 │       ├── ConversationSession.m  # 会话管理
+│       ├── SessionManager.m  # 多会话持久化管理
 │       ├── SettingsManager.m # 设置管理
 │       ├── SettingsDialog.m  # 设置对话框
+│       ├── ThemeManager.m    # 主题管理
 │       ├── ToolRegistry.m    # 工具注册
 │       └── SimulinkContextReader.m  # Simulink 上下文读取
 ├── resources/
-│   └── chat.html             # 聊天界面 HTML
+│   └── chat_view.html        # 聊天界面 HTML
 ├── Doc/
 │   ├── MATLAB MCP README.md  # MATLAB MCP 官方文档
 │   ├── MCP_Configuration_Guide.md  # 配置指南

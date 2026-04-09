@@ -78,7 +78,7 @@ classdef MCPBridge < handle
 
             % Wait longer for MATLAB to start (especially first launch)
             fprintf('Waiting for MATLAB MCP server to initialize...\n');
-            pause(5.0);
+            pause(20.0);  % Increased from 5 to 20 seconds
 
             % Verify process is alive
             try
@@ -193,6 +193,9 @@ classdef MCPBridge < handle
                 error('MCPBridge:InitFailed', 'MCP initialize failed: %s', errMsg);
             end
 
+            % Wait a bit before sending initialized notification
+            pause(2.0);
+
             fprintf('Sending initialized notification...\n');
             obj.sendNotification('notifications/initialized', struct());
         end
@@ -202,10 +205,20 @@ classdef MCPBridge < handle
             tools = struct([]);
             if isfield(resp,'result') && isfield(resp.result,'tools')
                 raw = resp.result.tools;
-                if isstruct(raw) && ~isempty(raw)
+                if iscell(raw) && ~isempty(raw)
+                    % Convert cell array to struct array, handling missing fields
+                    tools = struct([]);
+                    for i = 1:numel(raw)
+                        tools(i).name = raw{i}.name;
+                        tools(i).description = raw{i}.description;
+                        if isfield(raw{i}, 'inputSchema')
+                            tools(i).inputSchema = raw{i}.inputSchema;
+                        else
+                            tools(i).inputSchema = struct();
+                        end
+                    end
+                elseif isstruct(raw) && ~isempty(raw)
                     tools = raw;
-                elseif iscell(raw) && ~isempty(raw)
-                    tools = [raw{:}];
                 end
             end
         end
@@ -242,7 +255,7 @@ classdef MCPBridge < handle
 
         function resp = readUntilId(obj, targetId)
             % Increased timeout for MATLAB initialization (especially first launch)
-            timeout_s = 300;  % 5 minutes
+            timeout_s = 600;  % 10 minutes (increased from 5)
             t0 = tic;
             lastProgressTime = tic;
 
@@ -287,12 +300,43 @@ classdef MCPBridge < handle
         % Read all available bytes from BufferedInputStream into ReadBuf.
             avail = obj.StdOutBuf.available();
             if avail <= 0, return; end
-            raw   = zeros(1, avail, 'int8');
-            nRead = obj.StdOutBuf.read(raw, 0, avail);
-            if nRead > 0
-                newChars = char(uint8(raw(1:nRead)));
+
+            % Read bytes one at a time (slower but reliable)
+            bytes = uint8(zeros(1, avail));
+            for i = 1:avail
+                b = obj.StdOutBuf.read();  % read() with no args returns single byte
+                if b == -1
+                    bytes = bytes(1:i-1);
+                    break;
+                end
+                % Convert signed byte to unsigned
+                if b < 0
+                    bytes(i) = uint8(256 + b);
+                else
+                    bytes(i) = uint8(b);
+                end
+            end
+
+            if ~isempty(bytes)
+                newChars = char(bytes);
                 obj.ReadBuf = [obj.ReadBuf, newChars];
-                fprintf('[MCP stdout] Received %d bytes\n', nRead);
+
+                fprintf('[MCP stdout] Received %d bytes, buffer now %d chars\n', length(bytes), length(obj.ReadBuf));
+
+                % Debug: show first 500 chars
+                if length(obj.ReadBuf) >= 500
+                    fprintf('[MCP stdout] First 500 chars:\n%s\n', obj.ReadBuf(1:500));
+                else
+                    fprintf('[MCP stdout] Full buffer:\n%s\n', obj.ReadBuf);
+                end
+
+                % Check for newline
+                nlIdx = find(obj.ReadBuf == char(10), 1);
+                if ~isempty(nlIdx)
+                    fprintf('[MCP stdout] Found newline at position %d\n', nlIdx);
+                    firstLine = strtrim(obj.ReadBuf(1:nlIdx-1));
+                    fprintf('[MCP stdout] First line: %s\n', firstLine);
+                end
             end
         end
 
@@ -313,7 +357,11 @@ classdef MCPBridge < handle
             try
                 msg = jsondecode(line);
                 ok  = true;
-            catch
+            catch ME
+                fprintf('[MCP Parse Error] Failed to decode JSON:\n');
+                fprintf('  Error: %s\n', ME.message);
+                fprintf('  Line length: %d chars\n', length(line));
+                fprintf('  First 200 chars: %s\n', line(1:min(200,end)));
             end
         end
 

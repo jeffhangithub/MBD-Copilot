@@ -19,6 +19,7 @@ classdef MBDCopilot < handle
         TitleLabel      matlab.ui.control.Label
         NewSessionBtn   matlab.ui.control.Button
         SessionList     matlab.ui.control.ListBox
+        DeleteSessionBtn matlab.ui.control.Button
         SettingsBtn     matlab.ui.control.Button
 
         % Right chat area
@@ -34,19 +35,27 @@ classdef MBDCopilot < handle
 
         % ── Backend ─────────────────────────────────────────────────────
         Session         mbdc.ConversationSession
+        SessionMgr      mbdc.SessionManager
         AgentLoop_      mbdc.AgentLoop      % underscore avoids name clash
         IsProcessing    logical = false
 
         % ── Resources ───────────────────────────────────────────────────
         ResourceDir     string
+        ThemeColors     struct
     end
 
     % ════════════════════════════════════════════════════════════════════
     methods
 
-        function app = MBDCopilot()
+        function app = MBDCopilot(varargin)
+            % Parse docked option
+            p = inputParser;
+            p.addParameter('Docked', true, @islogical);
+            p.parse(varargin{:});
+
             app.ResourceDir = fullfile(fileparts(mfilename('fullpath')), 'resources');
-            app.buildUI();
+            app.ThemeColors = mbdc.ThemeManager.getColors();
+            app.buildUI(p.Results.Docked);
             app.initBackend();
             app.postWelcome();
         end
@@ -73,11 +82,25 @@ classdef MBDCopilot < handle
 
         % ── UI Construction ─────────────────────────────────────────────
 
-        function buildUI(app)
-            app.UIFigure = uifigure( ...
-                'Name',     'MBD Copilot', ...
-                'Position', [80 80 1100 720], ...
-                'Color',    [0.13 0.13 0.13]);
+        function buildUI(app, docked)
+            c = app.ThemeColors;
+
+            if nargin < 2
+                docked = false;
+            end
+
+            if docked
+                app.UIFigure = uifigure( ...
+                    'Name',        'MBD Copilot', ...
+                    'Position',    [80 80 1100 720], ...
+                    'Color',       c.background, ...
+                    'WindowStyle', 'docked');
+            else
+                app.UIFigure = uifigure( ...
+                    'Name',     'MBD Copilot', ...
+                    'Position', [80 80 1100 720], ...
+                    'Color',    c.background);
+            end
             app.UIFigure.CloseRequestFcn = @(~,~) app.onClose();
 
             app.MainGrid = uigridlayout(app.UIFigure, [1 2]);
@@ -85,75 +108,87 @@ classdef MBDCopilot < handle
             app.MainGrid.RowHeight    = {'1x'};
             app.MainGrid.Padding      = [0 0 0 0];
             app.MainGrid.ColumnSpacing = 0;
-            app.MainGrid.BackgroundColor = [0.13 0.13 0.13];
+            app.MainGrid.BackgroundColor = c.background;
 
             app.buildSidebar();
             app.buildChatArea();
         end
 
         function buildSidebar(app)
+            c = app.ThemeColors;
+
             app.SidePanel = uipanel(app.MainGrid, ...
-                'BackgroundColor', [0.15 0.15 0.15], ...
+                'BackgroundColor', c.sidebarBg, ...
                 'BorderType', 'none');
 
-            app.SideGrid = uigridlayout(app.SidePanel, [5 1]);
-            app.SideGrid.RowHeight    = {44, 36, '1x', 1, 36};
+            app.SideGrid = uigridlayout(app.SidePanel, [6 1]);
+            app.SideGrid.RowHeight    = {44, 36, '1x', 36, 1, 36};
             app.SideGrid.Padding      = [8 8 8 8];
             app.SideGrid.RowSpacing   = 6;
-            app.SideGrid.BackgroundColor = [0.15 0.15 0.15];
+            app.SideGrid.BackgroundColor = c.sidebarBg;
 
             % Title
             app.TitleLabel = uilabel(app.SideGrid, ...
                 'Text',      'MBD Copilot', ...
                 'FontSize',  15, ...
                 'FontWeight','bold', ...
-                'FontColor', [0.9 0.9 0.9], ...
+                'FontColor', c.textPrimary, ...
                 'HorizontalAlignment', 'left');
 
             % New session button
             app.NewSessionBtn = uibutton(app.SideGrid, 'push', ...
                 'Text',             '+ New Session', ...
                 'FontSize',         12, ...
-                'FontColor',        [0.9 0.9 0.9], ...
-                'BackgroundColor',  [0.22 0.22 0.22], ...
+                'FontColor',        c.textPrimary, ...
+                'BackgroundColor',  c.buttonBg, ...
                 'ButtonPushedFcn',  @(~,~) app.onNewSession());
 
             % Session list
             app.SessionList = uilistbox(app.SideGrid, ...
                 'Items',            {}, ...
                 'FontSize',         11, ...
-                'FontColor',        [0.8 0.8 0.8], ...
-                'BackgroundColor',  [0.15 0.15 0.15], ...
+                'FontColor',        c.textSecondary, ...
+                'BackgroundColor',  c.sidebarBg, ...
                 'ValueChangedFcn',  @(~,~) app.onSessionSelected());
 
+            % Delete session button
+            app.DeleteSessionBtn = uibutton(app.SideGrid, 'push', ...
+                'Text',             'Delete Session', ...
+                'FontSize',         10, ...
+                'FontColor',        c.error, ...
+                'BackgroundColor',  c.buttonBg, ...
+                'ButtonPushedFcn',  @(~,~) app.onDeleteSession());
+
             % Divider (empty panel)
-            uipanel(app.SideGrid, 'BackgroundColor', [0.25 0.25 0.25], 'BorderType','none');
+            uipanel(app.SideGrid, 'BackgroundColor', c.divider, 'BorderType','none');
 
             % Settings button
             app.SettingsBtn = uibutton(app.SideGrid, 'push', ...
                 'Text',             'Settings', ...
                 'FontSize',         11, ...
-                'FontColor',        [0.7 0.7 0.7], ...
-                'BackgroundColor',  [0.20 0.20 0.20], ...
+                'FontColor',        c.textTertiary, ...
+                'BackgroundColor',  c.buttonBg, ...
                 'ButtonPushedFcn',  @(~,~) app.openSettings());
         end
 
         function buildChatArea(app)
+            c = app.ThemeColors;
+
             app.ChatPanel = uipanel(app.MainGrid, ...
-                'BackgroundColor', [0.12 0.12 0.12], ...
+                'BackgroundColor', c.chatBg, ...
                 'BorderType', 'none');
 
             app.ChatGrid = uigridlayout(app.ChatPanel, [4 1]);
             app.ChatGrid.RowHeight    = {24, '1x', 110, 28};
             app.ChatGrid.Padding      = [10 8 10 8];
             app.ChatGrid.RowSpacing   = 6;
-            app.ChatGrid.BackgroundColor = [0.12 0.12 0.12];
+            app.ChatGrid.BackgroundColor = c.chatBg;
 
             % Model info bar
             app.ModelInfoLabel = uilabel(app.ChatGrid, ...
                 'Text',      'No model attached', ...
                 'FontSize',  10, ...
-                'FontColor', [0.5 0.5 0.5], ...
+                'FontColor', c.textMuted, ...
                 'HorizontalAlignment', 'left');
 
             % HTML chat panel
@@ -168,19 +203,23 @@ classdef MBDCopilot < handle
             % Set up data bridge: when Data changes, execute JavaScript
             app.ChatHTML.DataChangedFcn = @(src,~) app.onHTMLDataChanged(src);
 
+            % Apply current theme to HTML
+            pause(0.5);  % Wait for HTML to load
+            app.chatSetTheme(mbdc.ThemeManager.getCurrentTheme());
+
             % Input row (textarea + buttons)
             inputGrid = uigridlayout(app.ChatGrid, [1 4]);
             inputGrid.ColumnWidth   = {'1x', 80, 80, 80};
             inputGrid.RowHeight     = {110};
             inputGrid.ColumnSpacing = 6;
             inputGrid.Padding       = [0 0 0 0];
-            inputGrid.BackgroundColor = [0.12 0.12 0.12];
+            inputGrid.BackgroundColor = c.chatBg;
 
             app.InputArea = uitextarea(inputGrid, ...
                 'Placeholder',      'Ask MBD Copilot... (Shift+Enter for newline, Enter to send)', ...
                 'FontSize',         12, ...
-                'FontColor',        [0.85 0.85 0.85], ...
-                'BackgroundColor',  [0.18 0.18 0.18], ...
+                'FontColor',        c.textSecondary, ...
+                'BackgroundColor',  c.panelBg, ...
                 'ValueChangedFcn',  @(~,~) []);
             % Key press handled via figure KeyPressFcn
             app.UIFigure.KeyPressFcn = @(~,e) app.onKeyPress(e);
@@ -190,21 +229,21 @@ classdef MBDCopilot < handle
             btnGrid.ColumnWidth   = {'1x'};
             btnGrid.RowSpacing    = 4;
             btnGrid.Padding       = [0 0 0 0];
-            btnGrid.BackgroundColor = [0.12 0.12 0.12];
+            btnGrid.BackgroundColor = c.chatBg;
             btnGrid.Layout.Column = 2;
 
             app.AttachModelBtn = uibutton(btnGrid, 'push', ...
                 'Text',            'Attach Model', ...
                 'FontSize',        10, ...
-                'FontColor',       [0.7 0.7 0.7], ...
-                'BackgroundColor', [0.22 0.22 0.22], ...
+                'FontColor',       c.textTertiary, ...
+                'BackgroundColor', c.buttonBg, ...
                 'ButtonPushedFcn', @(~,~) app.onAttachModel());
 
             app.ClearBtn = uibutton(btnGrid, 'push', ...
                 'Text',            'Clear', ...
                 'FontSize',        10, ...
-                'FontColor',       [0.7 0.7 0.7], ...
-                'BackgroundColor', [0.22 0.22 0.22], ...
+                'FontColor',       c.textTertiary, ...
+                'BackgroundColor', c.buttonBg, ...
                 'ButtonPushedFcn', @(~,~) app.onClear());
 
             app.SendBtn = uibutton(btnGrid, 'push', ...
@@ -212,22 +251,36 @@ classdef MBDCopilot < handle
                 'FontSize',        11, ...
                 'FontWeight',      'bold', ...
                 'FontColor',       [1 1 1], ...
-                'BackgroundColor', [0.05 0.39 0.61], ...
+                'BackgroundColor', c.primaryButton, ...
                 'ButtonPushedFcn', @(~,~) app.onSend());
 
             % Status bar
             app.StatusLabel = uilabel(app.ChatGrid, ...
                 'Text',      'Ready', ...
                 'FontSize',  10, ...
-                'FontColor', [0.45 0.45 0.45], ...
+                'FontColor', c.textDim, ...
                 'HorizontalAlignment', 'left');
         end
 
         % ── Backend Init ────────────────────────────────────────────────
 
         function initBackend(app)
-            % Create a new session
-            app.Session = mbdc.ConversationSession();
+            % Create session manager
+            app.SessionMgr = mbdc.SessionManager();
+
+            % Try to load the most recent session, or create new
+            sessions = app.SessionMgr.listSessions();
+            if ~isempty(sessions)
+                try
+                    app.Session = app.SessionMgr.loadSession(sessions(1).sessionId);
+                    app.chatAppend('system', sprintf('Loaded session from %s', sessions(1).createdAt));
+                catch
+                    app.Session = mbdc.ConversationSession();
+                end
+            else
+                app.Session = mbdc.ConversationSession();
+            end
+
             app.updateSessionList();
 
             % Build Claude client from saved settings
@@ -247,13 +300,14 @@ classdef MBDCopilot < handle
                     mcp.start();
                     app.setStatus('MCP connected');
                 catch ME
-                    app.setStatus(['MCP start failed: ' ME.message]);
+                    app.setStatus(['MCP failed: ' ME.message]);
+                    fprintf('MCP initialization failed: %s\n', ME.message);
                 end
             else
-                app.setStatus('MCP not configured — set path in Settings');
+                app.setStatus('MCP not configured');
             end
 
-            % Build agent loop
+            % Create agent loop
             app.AgentLoop_ = mbdc.AgentLoop(claude, mcp, app.Session);
             app.AgentLoop_.OnEvent = @(ev) app.onAgentEvent(ev);
         end
@@ -291,18 +345,32 @@ classdef MBDCopilot < handle
 
         function onAgentEvent(app, ev)
             % Called from timer thread — use drawnow to update UI
+            if ~isstruct(ev) || ~isfield(ev, 'type')
+                return;
+            end
+
             switch ev.type
                 case 'assistantText'
-                    app.chatAppend('assistant', ev.text);
+                    if isfield(ev, 'text')
+                        app.chatAppend('assistant', ev.text);
+                    end
                 case 'toolCall'
-                    app.chatToolCall(ev.toolName, ev.toolInput, [], false);
+                    if isfield(ev, 'toolName') && isfield(ev, 'toolInput')
+                        app.chatToolCall(ev.toolName, ev.toolInput, [], false);
+                    end
                 case 'toolResult'
-                    app.chatToolCall(ev.toolName, [], ev.result, ev.isError);
+                    if isfield(ev, 'toolName') && isfield(ev, 'result') && isfield(ev, 'isError')
+                        app.chatToolCall(ev.toolName, [], ev.result, ev.isError);
+                    end
                 case 'thinking'
-                    app.chatSetTyping(ev.visible);
+                    if isfield(ev, 'visible')
+                        app.chatSetTyping(ev.visible);
+                    end
                 case 'error'
-                    app.chatAppend('system', ['Error: ' ev.message]);
-                    app.setStatus(['Error: ' ev.message]);
+                    if isfield(ev, 'message')
+                        app.chatAppend('system', ['Error: ' ev.message]);
+                        app.setStatus(['Error: ' ev.message]);
+                    end
                 case 'done'
                     app.setStatus('Ready');
             end
@@ -346,6 +414,16 @@ classdef MBDCopilot < handle
         end
 
         function onNewSession(app)
+            % Save current session before creating new one
+            if ~isempty(app.Session) && app.Session.messageCount() > 0
+                try
+                    app.SessionMgr.saveSession(app.Session);
+                catch ME
+                    fprintf('Warning: Failed to save current session: %s\n', ME.message);
+                end
+            end
+
+            % Create new session
             app.Session = mbdc.ConversationSession();
             app.AgentLoop_.Session = app.Session;
             app.chatClear();
@@ -354,10 +432,95 @@ classdef MBDCopilot < handle
         end
 
         function onSessionSelected(app)
-            % Placeholder: multi-session switching not yet implemented
+            % Switch to selected session
+            if isempty(app.SessionList.Value)
+                return;
+            end
+
+            % Save current session first
+            if ~isempty(app.Session) && app.Session.messageCount() > 0
+                try
+                    app.SessionMgr.saveSession(app.Session);
+                catch ME
+                    fprintf('Warning: Failed to save current session: %s\n', ME.message);
+                end
+            end
+
+            % Extract session ID from list item
+            selectedItem = app.SessionList.Value;
+            % Format is "Session <id> - <date> (<count> msgs)"
+            tokens = split(selectedItem, ' ');
+            if numel(tokens) >= 2
+                sessionId = tokens{2};
+
+                try
+                    % Load selected session
+                    app.Session = app.SessionMgr.loadSession(sessionId);
+                    app.AgentLoop_.Session = app.Session;
+
+                    % Rebuild chat UI from session messages
+                    app.chatClear();
+                    app.rebuildChatFromSession();
+                    app.chatAppend('system', sprintf('Switched to session %s', sessionId));
+                catch ME
+                    app.chatAppend('system', sprintf('Failed to load session: %s', ME.message));
+                end
+            end
+        end
+
+        function onDeleteSession(app)
+            % Delete selected session
+            if isempty(app.SessionList.Value)
+                uialert(app.UIFigure, 'Please select a session to delete.', 'No Selection');
+                return;
+            end
+
+            % Extract session ID from list item
+            selectedItem = app.SessionList.Value;
+            tokens = split(selectedItem, ' ');
+            if numel(tokens) >= 2
+                sessionId = tokens{2};
+
+                % Confirm deletion
+                sel = uiconfirm(app.UIFigure, ...
+                    sprintf('Delete session %s? This cannot be undone.', sessionId), ...
+                    'Delete Session', ...
+                    'Options', {'Delete', 'Cancel'}, ...
+                    'DefaultOption', 2, 'CancelOption', 2, ...
+                    'Icon', 'warning');
+
+                if strcmp(sel, 'Delete')
+                    try
+                        % Don't delete current session
+                        if strcmp(sessionId, char(app.Session.SessionId))
+                            uialert(app.UIFigure, ...
+                                'Cannot delete the current active session. Switch to another session first.', ...
+                                'Cannot Delete');
+                            return;
+                        end
+
+                        app.SessionMgr.deleteSession(sessionId);
+                        app.updateSessionList();
+                        app.chatAppend('system', sprintf('Deleted session %s', sessionId));
+                    catch ME
+                        uialert(app.UIFigure, ...
+                            sprintf('Failed to delete session: %s', ME.message), ...
+                            'Delete Failed', 'Icon', 'error');
+                    end
+                end
+            end
         end
 
         function onClose(app)
+            % Save current session before closing
+            if ~isempty(app.Session) && app.Session.messageCount() > 0
+                try
+                    app.SessionMgr.saveSession(app.Session);
+                catch ME
+                    fprintf('Warning: Failed to save session on close: %s\n', ME.message);
+                end
+            end
+
             sel = uiconfirm(app.UIFigure, ...
                 'Close MBD Copilot?', 'Confirm', ...
                 'Options', {'Close', 'Cancel'}, ...
@@ -384,14 +547,61 @@ classdef MBDCopilot < handle
         end
 
         function applySettings(app, s)
+            oldTheme = mbdc.SettingsManager.get('Theme', 'dark');
             mbdc.SettingsManager.applyAll(s);
+            newTheme = s.Theme;
+
             try
                 if ~isempty(app.AgentLoop_) && ~isempty(app.AgentLoop_.MCP)
                     app.AgentLoop_.MCP.stop();
                 end
             catch; end
+
+            % If theme changed, rebuild UI
+            if ~strcmp(oldTheme, newTheme)
+                app.ThemeColors = mbdc.ThemeManager.getColors(newTheme);
+                app.rebuildUIWithTheme();
+            end
+
             app.initBackend();
             app.chatAppend('system', 'Settings saved.');
+        end
+
+        function rebuildUIWithTheme(app)
+        % rebuildUIWithTheme  Rebuild UI components with new theme colors.
+            c = app.ThemeColors;
+
+            % Update main window
+            app.UIFigure.Color = c.background;
+            app.MainGrid.BackgroundColor = c.background;
+
+            % Update sidebar
+            app.SidePanel.BackgroundColor = c.sidebarBg;
+            app.SideGrid.BackgroundColor = c.sidebarBg;
+            app.TitleLabel.FontColor = c.textPrimary;
+            app.NewSessionBtn.FontColor = c.textPrimary;
+            app.NewSessionBtn.BackgroundColor = c.buttonBg;
+            app.SessionList.FontColor = c.textSecondary;
+            app.SessionList.BackgroundColor = c.sidebarBg;
+            app.DeleteSessionBtn.FontColor = c.error;
+            app.DeleteSessionBtn.BackgroundColor = c.buttonBg;
+            app.SettingsBtn.FontColor = c.textTertiary;
+            app.SettingsBtn.BackgroundColor = c.buttonBg;
+
+            % Update chat area
+            app.ChatPanel.BackgroundColor = c.chatBg;
+            app.ChatGrid.BackgroundColor = c.chatBg;
+            app.ModelInfoLabel.FontColor = c.textMuted;
+            app.InputArea.FontColor = c.textSecondary;
+            app.InputArea.BackgroundColor = c.panelBg;
+            app.AttachModelBtn.FontColor = c.textTertiary;
+            app.AttachModelBtn.BackgroundColor = c.buttonBg;
+            app.ClearBtn.FontColor = c.textTertiary;
+            app.ClearBtn.BackgroundColor = c.buttonBg;
+            app.SendBtn.BackgroundColor = c.primaryButton;
+            app.StatusLabel.FontColor = c.textDim;
+
+            drawnow;
         end
 
         % ── Chat UI Helpers ─────────────────────────────────────────────
@@ -482,6 +692,17 @@ classdef MBDCopilot < handle
             drawnow;
         end
 
+        function chatSetTheme(app, theme)
+            if isempty(app.ChatHTML) || ~isvalid(app.ChatHTML), return; end
+            jsCode = sprintf('setTheme(''%s'');', theme);
+            try
+                app.ChatHTML.executeScript(jsCode);
+            catch
+                app.ChatHTML.Data = struct('action','setTheme','theme',theme);
+            end
+            drawnow;
+        end
+
         function setStatus(app, txt)
             if isempty(app.StatusLabel) || ~isvalid(app.StatusLabel), return; end
             app.StatusLabel.Text = char(txt);
@@ -504,16 +725,102 @@ classdef MBDCopilot < handle
 
         function updateSessionList(app)
             if isempty(app.SessionList) || ~isvalid(app.SessionList), return; end
-            % Simple: show one entry per session (extend for multi-session)
-            app.SessionList.Items = {['Session ' char(app.Session.SessionId)]};
+
+            % Get all saved sessions
+            sessions = app.SessionMgr.listSessions();
+
+            if isempty(sessions)
+                app.SessionList.Items = {sprintf('Session %s (current)', char(app.Session.SessionId))};
+                return;
+            end
+
+            % Build list items with session info
+            items = cell(1, numel(sessions));
+            for k = 1:numel(sessions)
+                sid = char(sessions(k).sessionId);
+                % Remove 'sess_' prefix for display
+                if startsWith(sid, 'sess_')
+                    sid = sid(6:end);
+                end
+
+                % Format: "Session <id> - <date> (<count> msgs)"
+                dateStr = char(sessions(k).createdAt);
+                if contains(dateStr, 'T')
+                    dateStr = strrep(dateStr, 'T', ' ');
+                end
+                if length(dateStr) > 16
+                    dateStr = dateStr(1:16);
+                end
+
+                msgCount = sessions(k).messageCount;
+                items{k} = sprintf('Session %s - %s (%d msgs)', sid, dateStr, msgCount);
+
+                % Mark current session
+                if strcmp(sessions(k).sessionId, char(app.Session.SessionId))
+                    items{k} = [items{k}, ' [ACTIVE]'];
+                end
+            end
+
+            app.SessionList.Items = items;
+
+            % Select current session
+            for k = 1:numel(items)
+                if contains(items{k}, '[ACTIVE]')
+                    app.SessionList.Value = items{k};
+                    break;
+                end
+            end
+        end
+
+        function rebuildChatFromSession(app)
+        % rebuildChatFromSession  Rebuild chat UI from loaded session messages.
+            messages = app.Session.getMessages();
+
+            for k = 1:numel(messages)
+                msg = messages{k};
+
+                if strcmp(msg.role, 'user')
+                    % User message
+                    if ischar(msg.content) || isstring(msg.content)
+                        app.chatAppend('user', char(msg.content));
+                    end
+
+                elseif strcmp(msg.role, 'assistant')
+                    % Assistant message - may contain text and tool_use blocks
+                    if ischar(msg.content) || isstring(msg.content)
+                        app.chatAppend('assistant', char(msg.content));
+                    elseif iscell(msg.content)
+                        for b = 1:numel(msg.content)
+                            blk = msg.content{b};
+                            if isstruct(blk) && isfield(blk, 'type')
+                                if strcmp(blk.type, 'text') && isfield(blk, 'text')
+                                    app.chatAppend('assistant', blk.text);
+                                elseif strcmp(blk.type, 'tool_use')
+                                    % Show tool call (without result for now)
+                                    app.chatToolCall(blk.name, blk.input, '', false);
+                                end
+                            end
+                        end
+                    end
+                end
+            end
         end
 
     end
 
     % ════════════════════════════════════════════════════════════════════
     methods (Static)
-        function run()
-            MBDCopilot();
+        function app = run(varargin)
+        % run  Launch MBD Copilot
+        %   MBDCopilot.run()                - Opens as docked panel (default)
+        %   MBDCopilot.run('standalone')    - Opens as standalone window
+
+            docked = true;  % Default to docked
+            if nargin > 0 && strcmpi(varargin{1}, 'standalone')
+                docked = false;
+            end
+
+            app = MBDCopilot('Docked', docked);
         end
     end
 

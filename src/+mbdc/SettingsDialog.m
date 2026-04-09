@@ -32,10 +32,10 @@ classdef SettingsDialog
                 end
             end
 
-            g = uigridlayout(dlg, [13 2]);
+            g = uigridlayout(dlg, [15 2]);
             g.ColumnWidth  = {160, '1x'};
             g.RowHeight    = {20, 28,  20, 28,  20, 28,  10, ...
-                              20, 28,  20, 28,  20, 44};
+                              20, 28,  20, 28,  20, 28,  10, 44};
             g.Padding      = [20 16 20 16];
             g.RowSpacing   = 2;
             g.ColumnSpacing = 10;
@@ -74,9 +74,19 @@ classdef SettingsDialog
             mbdc.SettingsDialog.lbl(g, 'Project Path (optional)', 12, lc);
             fProjPath = mbdc.SettingsDialog.fld(g, s.ProjectPath, 12, bc, fc);
 
+            % row 14 = spacer (10px)
+
+            % ── UI section ──────────────────────────────────────────── %
+            mbdc.SettingsDialog.hdr(g, '── UI Settings ──', 13);
+            mbdc.SettingsDialog.lbl(g, 'Theme', 14, lc);
+            currentTheme = mbdc.SettingsManager.get('Theme', 'dark');
+            fTheme = uidropdown(g, 'Items', {'dark','light'}, ...
+                'Value', currentTheme, 'BackgroundColor', bc, 'FontColor', fc);
+            fTheme.Layout.Row = 14; fTheme.Layout.Column = 2;
+
             % ── Buttons ──────────────────────────────────────────────── %
             btnGrid = uigridlayout(g, [1 4]);
-            btnGrid.Layout.Row = 13; btnGrid.Layout.Column = [1 2];
+            btnGrid.Layout.Row = 15; btnGrid.Layout.Column = [1 2];
             btnGrid.ColumnWidth = {'1x', 90, 90, 90};
             btnGrid.Padding = [0 0 0 0]; btnGrid.ColumnSpacing = 8;
             btnGrid.BackgroundColor = [0.14 0.14 0.14];
@@ -100,7 +110,7 @@ classdef SettingsDialog
                 'FontWeight', 'bold', ...
                 'ButtonPushedFcn', @(~,~) mbdc.SettingsDialog.doSave( ...
                     dlg, onSaveFcn, fBaseURL, fAPIKey, fModel, ...
-                    fMCPBin, fMATRoot, fDispMode, fProjPath));
+                    fMCPBin, fMATRoot, fDispMode, fProjPath, fTheme));
         end
 
     end
@@ -109,7 +119,7 @@ classdef SettingsDialog
     methods (Static, Access = private)
 
         function doSave(dlg, onSaveFcn, fBaseURL, fAPIKey, fModel, ...
-                        fMCPBin, fMATRoot, fDispMode, fProjPath)
+                        fMCPBin, fMATRoot, fDispMode, fProjPath, fTheme)
             s = struct( ...
                 'APIKey',        strtrim(fAPIKey.Value), ...
                 'BaseURL',       strtrim(fBaseURL.Value), ...
@@ -119,6 +129,7 @@ classdef SettingsDialog
                 'MATLABRoot',    strtrim(fMATRoot.Value), ...
                 'DisplayMode',   fDispMode.Value, ...
                 'ProjectPath',   strtrim(fProjPath.Value), ...
+                'Theme',         fTheme.Value, ...
                 'SystemPrompt',  mbdc.SettingsManager.get('SystemPrompt', ...
                                      mbdc.SettingsManager.defaultSystemPrompt()));
             delete(dlg);

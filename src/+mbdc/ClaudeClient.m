@@ -82,6 +82,21 @@ classdef ClaudeClient < handle
 
             if response.StatusCode ~= matlab.net.http.StatusCode.OK
                 errMsg = obj.extractErrorMessage(response);
+
+                % Log detailed error information
+                fprintf('[ClaudeClient Error]\n');
+                fprintf('  Status Code: %d\n', double(response.StatusCode));
+                fprintf('  Endpoint: %s\n', char(endpoint));
+                fprintf('  Error Message: %s\n', errMsg);
+
+                % Try to show response body for debugging
+                try
+                    if isfield(response.Body, 'Data')
+                        fprintf('  Response Body: %s\n', jsonencode(response.Body.Data));
+                    end
+                catch
+                end
+
                 error('ClaudeClient:APIError', ...
                     'Claude API returned %d: %s', ...
                     double(response.StatusCode), errMsg);
