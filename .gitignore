@@ -1,0 +1,32 @@
+# MATLAB
+*.asv
+*.m~
+slprj/
+*.autosave
+
+# MCP Server Binary
+matlab-mcp-core-server-win64.exe
+matlab-mcp-core-server-maci64
+matlab-mcp-core-server-maca64
+
+# Build artifacts
+*.mltbx
+*.prj
+
+# OS
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# Logs
+*.log
+
+# Temporary files
+*.tmp
+~$*
