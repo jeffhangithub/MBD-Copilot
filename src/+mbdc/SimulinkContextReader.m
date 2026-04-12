@@ -1,3 +1,20 @@
+% =============================================================================
+% 文件: SimulinkContextReader.m
+% 版本: 2026-04-11
+% 路径: src/+mbdc/SimulinkContextReader.m
+% -----------------------------------------------------------------------------
+% 功能说明:
+%   读取当前打开的 Simulink 模型状态，并格式化为文本描述供 Claude 使用。
+%   获取模型名称、块数量、顶层块名称、求解器设置等信息。
+%
+% 被主程序调用:
+%   是 - 被 AgentLoop.buildSystemPrompt() 调用
+%   - AgentLoop.executeTool('get_simulink_context') 内部调用
+%
+% 死代码:
+%   否 - 所有方法均被 AgentLoop 使用
+% =============================================================================
+
 classdef SimulinkContextReader
 % mbdc.SimulinkContextReader  Read the state of currently-open Simulink
 % models and format it for inclusion in Claude's system prompt.

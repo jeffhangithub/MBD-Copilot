@@ -1,3 +1,22 @@
+% =============================================================================
+% 文件: ClaudeClient.m
+% 版本: 2026-04-11
+% 路径: src/+mbdc/ClaudeClient.m
+% -----------------------------------------------------------------------------
+% 功能说明:
+%   Anthropic Messages API 的 HTTP 客户端。支持:
+%   - Anthropic 原生 API (默认，base URL = https://api.anthropic.com)
+%   - OpenRouter / 任何 OpenAI 兼容端点 (设置相应 BaseURL)
+%   同时支持纯文本和工具使用响应的解析。
+%
+% 被主程序调用:
+%   是 - 被 AgentLoop 调用
+%   - AgentLoop.runInternal() 通过 ClaudeClient.sendMessage() 发送消息
+%
+% 死代码:
+%   否 - 所有方法均被 AgentLoop 使用
+% =============================================================================
+
 classdef ClaudeClient < handle
 % mbdc.ClaudeClient  HTTP client for the Anthropic Messages API.
 %

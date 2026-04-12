@@ -1,3 +1,22 @@
+% =============================================================================
+% 文件: ConversationSession.m
+% 版本: 2026-04-11
+% 路径: src/+mbdc/ConversationSession.m
+% -----------------------------------------------------------------------------
+% 功能说明:
+%   管理单个聊天会话的消息历史。采用 Anthropic Messages API 格式存储消息。
+%   支持用户消息、助手消息、工具调用和工具结果。
+%
+% 被主程序调用:
+%   是 - 被 MBDCopilot 和 AgentLoop 调用
+%   - MBDCopilot.initBackend() 创建会话实例
+%   - MBDCopilot.onNewSession() 创建新会话
+%   - AgentLoop.Session 属性存储会话对象
+%
+% 死代码:
+%   否 - 所有属性和方法均被使用
+% =============================================================================
+
 classdef ConversationSession < handle
 % mbdc.ConversationSession  Manages the message history for one chat session.
 %

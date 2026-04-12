@@ -1,3 +1,26 @@
+% =============================================================================
+% 文件: AgentLoop.m
+% 版本: 2026-04-11
+% 路径: src/+mbdc/AgentLoop.m
+% -----------------------------------------------------------------------------
+% 功能说明:
+%   Agent 对话循环的核心编排器。协调 Claude 与 MCPBridge 之间的通信。
+%   每个用户 turn 的工作流程:
+%   1. 将用户消息添加到会话
+%   2. 构建带 Simulink 上下文的系统提示
+%   3. 调用 Claude 并传递消息和工具定义
+%   4. 如果响应包含 tool_use 块，通过 MCPBridge 执行
+%   5. 追加助手内容和工具结果，循环直到 stop_reason == 'end_turn'
+%
+% 被主程序调用:
+%   是 - 被 MBDCopilot 调用
+%   - MBDCopilot.initBackend() 创建 AgentLoop 实例
+%   - MBDCopilot.runAgent() 在定时器线程中调用 run()
+%
+% 死代码:
+%   否 - 所有方法均被使用
+% =============================================================================
+
 classdef AgentLoop < handle
 % mbdc.AgentLoop  Agentic conversation loop that wires Claude ↔ MCPBridge.
 %

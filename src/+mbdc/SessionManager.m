@@ -1,3 +1,25 @@
+% =============================================================================
+% 文件: SessionManager.m
+% 版本: 2026-04-11
+% 路径: src/+mbdc/SessionManager.m
+% -----------------------------------------------------------------------------
+% 功能说明:
+%   管理多个对话会话的持久化。处理会话的保存、加载和切换。
+%   会话以 JSON 文件形式存储在专门目录中。
+%
+% 被主程序调用:
+%   是 - 被 MBDCopilot 调用
+%   - MBDCopilot.initBackend() 创建会话管理器实例
+%   - MBDCopilot.onNewSession() 保存和创建会话
+%   - MBDCopilot.onSessionSelected() 加载会话
+%   - MBDCopilot.onDeleteSession() 删除会话
+%   - MBDCopilot.updateSessionList() 列出所有会话
+%
+% 死代码:
+%   否 - 所有方法均被 MBDCopilot 使用
+%   注意: clearAllSessions() 方法目前未被 UI 调用，但保留供将来使用
+% =============================================================================
+
 classdef SessionManager
 % mbdc.SessionManager  Manages multiple conversation sessions with persistence.
 %

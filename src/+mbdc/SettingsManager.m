@@ -1,3 +1,24 @@
+% =============================================================================
+% 文件: SettingsManager.m
+% 版本: 2026-04-11
+% 路径: src/+mbdc/SettingsManager.m
+% -----------------------------------------------------------------------------
+% 功能说明:
+%   通过 MATLAB preferences 持久化存储设置。所有设置存储在 'MBDCopilot'
+%   preference 组下，跨 MATLAB 重启和工具箱升级保持有效。
+%
+% 被主程序调用:
+%   是 - 被多个模块调用
+%   - MBDCopilot.initBackend() 获取设置
+%   - MBDCopilot.applySettings() 保存设置
+%   - SettingsDialog 读取和保存设置
+%   - ThemeManager.getCurrentTheme() 获取主题设置
+%   - AgentLoop.buildSystemPrompt() 获取系统提示
+%
+% 死代码:
+%   否 - 所有方法均被调用
+% =============================================================================
+
 classdef SettingsManager
 % mbdc.SettingsManager  Persistent settings via MATLAB preferences.
 %

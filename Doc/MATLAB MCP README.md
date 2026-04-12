@@ -1,3 +1,22 @@
+<!--
+================================================================================
+文件: MATLAB MCP README.md
+版本: 2026-04-11
+路径: Doc/MATLAB MCP README.md
+--------------------------------------------------------------------------------
+功能说明:
+  MATLAB MCP Core Server 官方文档（MathWorks 原版）。
+  包含 MCP 服务器的设置说明、参数配置、可用工具和资源说明。
+  本文件是官方文档的副本，随 MBD Copilot 项目一起分发。
+
+被主程序调用:
+  否 - 纯文档文件，不被任何代码引用
+
+死代码:
+  否 - 文档文件
+================================================================================
+-->
+
 # MATLAB MCP Core Server
 
 Run MATLAB® using AI applications with the official MATLAB MCP Server from MathWorks®. The MATLAB MCP Core Server allows your AI applications to:

@@ -1,3 +1,22 @@
+% =============================================================================
+% 文件: MCPBridge.m
+% 版本: 2026-04-11
+% 路径: src/+mbdc/MCPBridge.m
+% -----------------------------------------------------------------------------
+% 功能说明:
+%   MCP (Model Context Protocol) 的 stdio 客户端。通过 stdin/stdout 使用
+%   换行分隔的 JSON-RPC 2.0 协议与 MATLAB MCP Core Server 通信。
+%   日志输出到 stderr（由定时器排出），JSON-RPC 通信使用 stdout。
+%
+% 被主程序调用:
+%   是 - 被 MBDCopilot 和 AgentLoop 调用
+%   - MBDCopilot.initBackend() 创建 MCPBridge 实例并启动
+%   - AgentLoop.executeTool() 通过 MCPBridge 调用工具
+%
+% 死代码:
+%   否 - 所有方法均被使用
+% =============================================================================
+
 classdef MCPBridge < handle
 % mbdc.MCPBridge  MCP (Model Context Protocol) stdio client.
 %

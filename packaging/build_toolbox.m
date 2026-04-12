@@ -1,6 +1,20 @@
 %% build_toolbox.m
-% One-click script to package MBD Copilot as a .mltbx toolbox.
+% 一键打包脚本 - 将 MBD Copilot 打包为 .mltbx 工具箱
 %
+% =============================================================================
+% 版本: 2026-04-11
+% -----------------------------------------------------------------------------
+% 功能说明:
+%   使用 MATLAB 工具箱打包 API 将 MBD Copilot 打包为可分发的 .mltbx 文件。
+%   配置工具箱元数据、包含文件和 App 入口点。
+%
+% 被主程序调用:
+%   否 - 用户手动运行此脚本进行打包
+%
+% 死代码:
+%   否 - 所有代码均被执行
+% =============================================================================
+
 % Run this from the project root:
 %   cd("C:/Users/jhan/OneDrive - MathWorks/Documents/GitHub/MBD Copilot")
 %   run packaging/build_toolbox.m

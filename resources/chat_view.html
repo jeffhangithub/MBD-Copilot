@@ -1,6 +1,28 @@
+<!--
+================================================================================
+文件: chat_view.html
+版本: 2026-04-11
+路径: resources/chat_view.html
+--------------------------------------------------------------------------------
+功能说明:
+  MBD Copilot 的聊天界面 HTML/CSS/JavaScript 文件。
+  提供仿 Simulink Copilot 风格的聊天 UI，包含:
+  - 消息气泡（用户、助手、系统）
+  - 工具调用卡片（可展开）
+  - 思考状态指示器
+  - 暗色/亮色主题支持
+  - 代码块格式化
+
+被主程序调用:
+  是 - 被 MBDCopilot.buildChatArea() 通过 uihtml 组件加载
+  - HTML 文件路径传递给 uihtml 的 HTMLSource 属性
+  - MATLAB 通过 executeScript 或 Data 属性与 JavaScript 通信
+
+死代码:
+  否 - 所有 JavaScript 函数均通过 MATLAB 调用
+================================================================================
+-->
 <!DOCTYPE html>
-<html lang="en">
-<head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>MBD Copilot Chat</title>
@@ -502,5 +524,6 @@ function setTheme(theme) {
   }
 }
 </script>
+<!-- 文件注释结束 -->
 </body>
 </html>

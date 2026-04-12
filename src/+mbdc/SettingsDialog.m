@@ -1,3 +1,20 @@
+% =============================================================================
+% 文件: SettingsDialog.m
+% 版本: 2026-04-11
+% 路径: src/+mbdc/SettingsDialog.m
+% -----------------------------------------------------------------------------
+% 功能说明:
+%   MBD Copilot 的模态设置面板。提供 LLM 配置、MCP 配置和 UI 设置的输入界面。
+%   包含 Test MCP 和 Test API 按钮用于连接测试。
+%
+% 被主程序调用:
+%   是 - 被 MBDCopilot 调用
+%   - MBDCopilot.openSettings() 打开设置对话框
+%
+% 死代码:
+%   否 - 所有方法均被使用
+% =============================================================================
+
 classdef SettingsDialog
 % mbdc.SettingsDialog  Modal settings panel for MBD Copilot.
 %
