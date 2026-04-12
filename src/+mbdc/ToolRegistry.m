@@ -1,3 +1,21 @@
+% =============================================================================
+% 文件: ToolRegistry.m
+% 版本: 2026-04-11
+% 路径: src/+mbdc/ToolRegistry.m
+% -----------------------------------------------------------------------------
+% 功能说明:
+%   定义暴露给 Claude 的工具。将工具定义传递给 Claude API，使其知道可以调用哪些工具。
+%   每个工具对应 MATLAB MCP Core Server 的官方工具之一。
+%
+% 被主程序调用:
+%   是 - 被 AgentLoop.runInternal() 调用
+%   - AgentLoop.buildSystemPrompt() 获取工具列表
+%   - AgentLoop.executeTool() 检查工具是否为 MCP 工具
+%
+% 死代码:
+%   否 - 所有方法均被 AgentLoop 使用
+% =============================================================================
+
 classdef ToolRegistry
 % mbdc.ToolRegistry  Defines the tools exposed to Claude.
 %
@@ -18,6 +36,33 @@ classdef ToolRegistry
                 mbdc.ToolRegistry.toolDetectToolboxes()
                 mbdc.ToolRegistry.toolCheckMatlabCode()
                 mbdc.ToolRegistry.toolGetSimulinkContext()
+            };
+        end
+
+        function definitions = getClaudeToolDefinitions()
+        % getClaudeToolDefinitions  Return tool definitions in Claude 3.5 tool_use JSON schema.
+        %
+        %   Returns a MATLAB cell array containing tool definitions for:
+        %     - matlab_execute: Execute arbitrary MATLAB commands
+        %     - simulink_get_model_context: Get model component summary
+        %     - simulink_add_block: Add a block to a model
+        %     - simulink_add_line: Connect blocks with a line
+        %     - simulink_set_param: Set block/model parameter
+        %     - simulation_run: Run Simulink simulation
+        %
+        %   Format:符合 Claude 3.5 tool_use JSON schema
+        %
+        %   Usage:
+        %     definitions = mbdc.ToolRegistry.getClaudeToolDefinitions();
+        %     disp(jsonencode(definitions{1}));  % 查看第一个工具定义
+
+            definitions = {
+                mbdc.ToolRegistry.toolMatlabExecute()
+                mbdc.ToolRegistry.toolSimulinkGetModelContext()
+                mbdc.ToolRegistry.toolSimulinkAddBlock()
+                mbdc.ToolRegistry.toolSimulinkAddLine()
+                mbdc.ToolRegistry.toolSimulinkSetParam()
+                mbdc.ToolRegistry.toolSimulationRun()
             };
         end
 
@@ -103,6 +148,119 @@ classdef ToolRegistry
             t.input_schema.type       = 'object';
             t.input_schema.properties = struct();
             t.input_schema.required   = {};
+        end
+
+        function t = toolMatlabExecute()
+        % toolMatlabExecute  Tool definition for matlab_execute
+            t.name        = 'matlab_execute';
+            t.description = ['Execute arbitrary MATLAB code in the live MATLAB session and return the output. ' ...
+                'Use this tool for any MATLAB operations: calculations, data manipulation, file I/O, ' ...
+                'variable inspection, etc. The code runs in the base workspace of the running MATLAB desktop.'];
+            t.input_schema.type = 'object';
+            t.input_schema.properties.code.type        = 'string';
+            t.input_schema.properties.code.description = ...
+                ['MATLAB code to execute. Can be a single command or multiple statements. ' ...
+                'Example: "a = 5; b = 10; disp(a + b)" or "whos" to list workspace variables.'];
+            t.input_schema.properties.project_path.type        = 'string';
+            t.input_schema.properties.project_path.description = ...
+                'Optional: absolute path to project directory. MATLAB will cd there before running.';
+            t.input_schema.required = {'code'};
+        end
+
+        function t = toolSimulinkGetModelContext()
+        % toolSimulinkGetModelContext  Tool definition for simulink_get_model_context
+            t.name        = 'simulink_get_model_context';
+            t.description = ['Get a summary of all blocks, connections, and parameters in a Simulink model. ' ...
+                'Returns block names, block types, port information, line connections, and key parameters. ' ...
+                'Use this to understand the structure of an existing model before modifying it.'];
+            t.input_schema.type = 'object';
+            t.input_schema.properties.modelName.type        = 'string';
+            t.input_schema.properties.modelName.description = ...
+                ['Name of the Simulink model (without .mdl extension). ' ...
+                'Example: "test_model" or "myController".'];
+            t.input_schema.required = {'modelName'};
+        end
+
+        function t = toolSimulinkAddBlock()
+        % toolSimulinkAddBlock  Tool definition for simulink_add_block
+            t.name        = 'simulink_add_block';
+            t.description = ['Add a block to a Simulink model. ' ...
+                'Creates a new block of the specified type at the target location.'];
+            t.input_schema.type = 'object';
+            t.input_schema.properties.blockType.type        = 'string';
+            t.input_schema.properties.blockType.description = ...
+                ['Type of block to add (Simulink library block type). ' ...
+                'Examples: "simulink/Sources/Constant", "simulink/Sinks/Scope", ' ...
+                '"simulink/Math Operations/Gain", "simulink/Discrete/Discrete PID Controller".'];
+            t.input_schema.properties.targetPath.type        = 'string';
+            t.input_schema.properties.targetPath.description = ...
+                ['Full path where the block will be created. ' ...
+                'Format: "modelName/ParentBlock/BlockName". ' ...
+                'Example: "test_model/My Subsystem/Gain1".'];
+            t.input_schema.properties.name.type        = 'string';
+            t.input_schema.properties.name.description = ...
+                ['Name for the new block (optional, defaults to block type name). ' ...
+                'Must be a valid MATLAB identifier.'];
+            t.input_schema.required = {'blockType', 'targetPath'};
+        end
+
+        function t = toolSimulinkAddLine()
+        % toolSimulinkAddLine  Tool definition for simulink_add_line
+            t.name        = 'simulink_add_line';
+            t.description = ['Connect two blocks (or ports) in a Simulink model with a signal line. ' ...
+                'Creates a connection between a source port and a destination port.'];
+            t.input_schema.type = 'object';
+            t.input_schema.properties.modelName.type        = 'string';
+            t.input_schema.properties.modelName.description = ...
+                'Name of the Simulink model containing the blocks.';
+            t.input_schema.properties.srcPort.type        = 'string';
+            t.input_schema.properties.srcPort.description = ...
+                ['Source port specification. Format: "BlockName/PortNumber" or "BlockName/OutputPortName". ' ...
+                'Examples: "Gain1/1" for first output port, "Constant/1".'];
+            t.input_schema.properties.dstPort.type        = 'string';
+            t.input_schema.properties.dstPort.description = ...
+                ['Destination port specification. Format: "BlockName/PortNumber" or "BlockName/InputPortName". ' ...
+                'Examples: "Scope/1" for first input port.'];
+            t.input_schema.required = {'modelName', 'srcPort', 'dstPort'};
+        end
+
+        function t = toolSimulinkSetParam()
+        % toolSimulinkSetParam  Tool definition for simulink_set_param
+            t.name        = 'simulink_set_param';
+            t.description = ['Set a parameter value on a Simulink block or model. ' ...
+                'Use this to configure block properties like gain, sample time, dimensions, etc.'];
+            t.input_schema.type = 'object';
+            t.input_schema.properties.path.type        = 'string';
+            t.input_schema.properties.path.description = ...
+                ['Full path to the block or model. Format: "modelName/BlockPath". ' ...
+                'Use "modelName" alone for model-level parameters. ' ...
+                'Examples: "test_model/Gain1", "test_model".'];
+            t.input_schema.properties.paramName.type        = 'string';
+            t.input_schema.properties.paramName.description = ...
+                ['Name of the parameter to set. ' ...
+                'Common parameters: "Gain", "Value", "SampleTime", "Position", "BackgroundColor". ' ...
+                'Example: "Gain" for gain blocks.'];
+            t.input_schema.properties.value.type        = 'string';
+            t.input_schema.properties.value.description = ...
+                ['New value for the parameter. Must be a valid value for the parameter type. ' ...
+                'Examples: "2" for gain, "0.01" for sample time, "[100 50]" for position.'];
+            t.input_schema.required = {'path', 'paramName', 'value'};
+        end
+
+        function t = toolSimulationRun()
+        % toolSimulationRun  Tool definition for simulation_run
+            t.name        = 'simulation_run';
+            t.description = ['Run a Simulink simulation. ' ...
+                'Starts the simulation from time 0 to the specified stop time.'];
+            t.input_schema.type = 'object';
+            t.input_schema.properties.modelName.type        = 'string';
+            t.input_schema.properties.modelName.description = ...
+                'Name of the Simulink model to simulate (without .mdl extension).';
+            t.input_schema.properties.stopTime.type        = 'string';
+            t.input_schema.properties.stopTime.description = ...
+                ['Simulation stop time. Default is the model StopTime parameter. ' ...
+                'Examples: "10" for 10 seconds, "inf" for infinite.'];
+            t.input_schema.required = {'modelName'};
         end
 
     end % private static
