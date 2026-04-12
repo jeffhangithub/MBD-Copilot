@@ -4,6 +4,6 @@ if (-not $summary) { $summary = "daily progress update $(Get-Date -Format 'yyyy-
 
 git commit -m "feat: $summary"
 
-Write-Host "--------------------------------------" -ForegroundColor Green
-Write-Host "Saved successfully!" -ForegroundColor Green
-Write-Host "check MATLAB window" -ForegroundColor Cyan
+git push origin agent-safety-setup/20260411
+
+git status
