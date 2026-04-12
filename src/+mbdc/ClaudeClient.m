@@ -136,6 +136,32 @@ classdef ClaudeClient < handle
             end
         end
 
+        function resp = sendMessageWithTools(obj, userInput, tools)
+        % sendMessageWithTools  Send a message with tools and parse tool calls.
+        %
+        %   userInput : string - the user's message
+        %   tools     : cell array of tool definition structs from ToolRegistry
+        %
+        %   Returns struct:
+        %     .text       – string (text response from Claude)
+        %     .toolCalls – cell array of {toolName, arguments} pairs
+        %     .stopReason – string ('end_turn', 'tool_use', etc.)
+        %
+        %   Note: Even if tools are not yet implemented in MATLAB, this method
+        %   correctly extracts the tool name and arguments from the response.
+
+            if nargin < 3, tools = {}; end
+
+            % Build user message
+            messages{1} = struct('role', 'user', 'content', userInput);
+
+            % Send to API (with tools)
+            apiResp = obj.sendMessage(messages, '', tools);
+
+            % Parse response
+            resp = obj.parseToolResponse(apiResp);
+        end
+
     end % public methods
 
     % ------------------------------------------------------------------ %
@@ -181,8 +207,14 @@ classdef ClaudeClient < handle
             end
         end
 
-        function bodyStruct = buildRequestBody(obj, messages, systemPrompt, tools)
+        function bodyStruct = buildRequestBody(obj, messages, systemPrompt, tools, toolChoice)
         % buildRequestBody  Assemble the JSON request body struct.
+        %
+        %   toolChoice : string (optional) - 'auto', 'any', or specific tool name
+        %                Default is 'auto' when tools are provided.
+
+            if nargin < 4, tools = {}; end
+            if nargin < 5, toolChoice = 'auto'; end
 
             bodyStruct.model      = char(obj.Model);
             bodyStruct.max_tokens = obj.MaxTokens;
@@ -198,6 +230,10 @@ classdef ClaudeClient < handle
             % Tools
             if ~isempty(tools)
                 bodyStruct.tools = tools;
+                % Add tool_choice when tools are present
+                if ischar(toolChoice) || isstring(toolChoice)
+                    bodyStruct.tool_choice = struct('type', lower(toolChoice));
+                end
             end
         end
 
@@ -263,6 +299,67 @@ classdef ClaudeClient < handle
             catch
                 msg = char(response.StatusCode);
             end
+        end
+
+        function resp = parseToolResponse(obj, apiResp)
+        % parseToolResponse  Extract text and tool calls from API response.
+        %
+        %   apiResp : struct from sendMessage()
+        %
+        %   Returns struct:
+        %     .text       – string (concatenated text blocks)
+        %     .toolCalls – cell array of {toolName, arguments} pairs
+        %     .stopReason – string
+
+            resp.text       = '';
+            resp.toolCalls = {};
+            resp.stopReason = apiResp.stopReason;
+
+            if isempty(apiResp.contentBlocks)
+                return;
+            end
+
+            textParts = {};
+            toolCalls = {};
+
+            for k = 1:numel(apiResp.contentBlocks)
+                block = apiResp.contentBlocks{k};
+
+                % Handle text block
+                if isfield(block, 'type') && strcmp(block.type, 'text')
+                    if isfield(block, 'text')
+                        textParts{end+1} = block.text;
+                    end
+
+                % Handle tool_use block
+                elseif isfield(block, 'type') && strcmp(block.type, 'tool_use')
+                    toolName = '';
+                    toolArgs = struct();
+
+                    if isfield(block, 'name')
+                        toolName = block.name;
+                    end
+                    if isfield(block, 'input')
+                        toolArgs = block.input;
+                    end
+
+                    % Store as {name, args} pair
+                    toolCalls{end+1} = {toolName, toolArgs};
+
+                % Handle other block types defensively
+                elseif isfield(block, 'type')
+                    % Skip unknown block types silently
+                    continue;
+                end
+            end
+
+            % Concatenate text
+            if ~isempty(textParts)
+                resp.text = strjoin(textParts, newline);
+            end
+
+            % Store tool calls
+            resp.toolCalls = toolCalls;
         end
 
     end % private methods
