@@ -86,6 +86,138 @@ classdef AgentLoop < handle
             obj.IsRunning = false;
         end
 
+        function finalResult = runReAct(obj, userMessage)
+        % runReAct  Execute a full ReAct loop with tool calling and self-repair.
+        %
+        %   userMessage : string - the user's request
+        %
+        %   Returns struct:
+        %     .history       - cell array of {thought, action, observation} structs
+        %     .totalSteps   - number of steps executed
+        %     .finalText    - final text response from Claude
+        %     .isComplete   - logical (true if stop_reason was end_turn)
+        %
+        %   ReAct Loop:
+        %     Step A (Think): Call Claude with tools, get next action
+        %     Step B (Act):   Execute tool calls via MCPBridge
+        %     Step C (Observe): Append results to history
+        %
+        %   Hard limit: maxSteps = 8
+        %
+        %   Defense:
+        %     - UI feedback: Updates status label during loop
+        %     - Error propagation: Captures full error messages
+        %     - Result accumulation: Multiple tool results are concatenated
+
+            % Initialize history
+            history = {};
+            step = 0;
+            maxSteps = 8;
+            isComplete = false;
+            finalText = '';
+
+            % Append user message to session
+            obj.Session.addUserMessage(userMessage);
+
+            % Build system prompt and get tools
+            systemPrompt = obj.buildSystemPrompt();
+            tools = mbdc.ToolRegistry.getClaudeToolDefinitions();
+
+            % Notify start
+            obj.emitThinking(0, maxSteps);
+
+            % ReAct Loop
+            while step < maxSteps
+                step = step + 1;
+
+                % === UI Feedback: Update status ===
+                obj.updateStatus(sprintf('Agent 正在执行第 %d/%d 步...', step, maxSteps));
+                drawnow;
+
+                % === Step A: Think - Get next action from Claude ===
+                try
+                    resp = obj.Claude.sendMessageWithTools( ...
+                        obj.Session.getMessages(), systemPrompt, tools);
+                catch ME
+                    % Network or API error - propagate to next round
+                    errorObs = sprintf('[API Error] %s', ME.message);
+                    obj.appendToolResult(errorObs, true);
+                    history{end+1} = struct( ...
+                        'thought', '', ...
+                        'action', struct('toolName', 'API_CALL_FAILED', 'args', struct()), ...
+                        'observation', errorObs);
+                    continue;
+                end
+
+                % Extract thought (text) and actions (tool calls)
+                thought = resp.text;
+                actions = resp.toolCalls;
+
+                % Check if Claude wants to stop
+                if isempty(actions) || strcmp(resp.stopReason, 'end_turn')
+                    isComplete = true;
+                    finalText = thought;
+                    break;
+                end
+
+                % === Step B: Act - Execute all tool calls (accumulate results) ===
+                % 加固1: observation 累加机制 - 不覆盖，拼接多个工具结果
+                allObservations = '';
+                for aIdx = 1:numel(actions)
+                    action = actions{aIdx};
+                    toolName = action{1};
+                    toolArgs = action{2};
+
+                    % Emit tool call event
+                    obj.emit('toolCall', struct('toolName', toolName, 'toolInput', toolArgs));
+
+                    % Execute tool
+                    execResult = obj.executeTool(toolName, toolArgs);
+
+                    % Emit result event
+                    obj.emit('toolResult', struct( ...
+                        'toolName', toolName, ...
+                        'result', execResult.content, ...
+                        'isError', execResult.isError));
+
+                    % === 加固2: 强制性错误透传 ===
+                    if execResult.isError
+                        % 错误信息必须完整返回给 Agent
+                        obsText = sprintf('[Error] %s', execResult.content);
+                        allObservations = [allObservations, obsText, newline]; %#ok<AGROW>
+                    else
+                        obsText = execResult.content;
+                        allObservations = [allObservations, obsText, newline]; %#ok<AGROW>
+                    end
+
+                    % Append tool result to session for next round
+                    obj.appendToolResult(execResult.content, execResult.isError);
+                end
+
+                % Trim trailing newline
+                allObservations = strtrim(allObservations);
+
+                % === Step C: Observe - Store in history ===
+                history{end+1} = struct( ...
+                    'thought', thought, ...
+                    'action', actions, ...
+                    'observation', allObservations);
+
+                % Print step summary
+                obj.printStepSummary(step, maxSteps, actions, allObservations);
+            end
+
+            % Final status
+            obj.updateStatus(sprintf('Agent 完成 (%d 步)', step));
+            drawnow;
+
+            % Build final result
+            finalResult.history = history;
+            finalResult.totalSteps = step;
+            finalResult.finalText = finalText;
+            finalResult.isComplete = isComplete;
+        end
+
     end % public
 
     % ------------------------------------------------------------------ %
@@ -218,6 +350,45 @@ classdef AgentLoop < handle
                 obj.OnEvent(data);
             catch
             end
+        end
+
+        function emitThinking(obj, currentStep, maxSteps)
+        % emitThinking  Emit thinking state to UI.
+            if currentStep == 0
+                msg = 'Agent 开始思考...';
+            else
+                msg = sprintf('Agent 正在执行第 %d/%d 步...', currentStep, maxSteps);
+            end
+            obj.emit('thinking', struct('visible', true, 'message', msg));
+        end
+
+        function updateStatus(obj, msg)
+        % updateStatus  Update UI status label if available.
+            obj.emit('statusUpdate', struct('message', msg));
+        end
+
+        function appendToolResult(obj, content, isError)
+        % appendToolResult  Add tool result to session messages.
+            try
+                obj.Session.addToolResult('', content, isError);
+            catch
+                % Ignore if session doesn't support this
+            end
+        end
+
+        function printStepSummary(obj, step, maxSteps, actions, observation)
+        % printStepSummary  Print step summary to command window.
+            fprintf('=== ReAct Step %d/%d ===\n', step, maxSteps);
+            for aIdx = 1:numel(actions)
+                action = actions{aIdx};
+                fprintf('  Action[%d]: %s\n', aIdx, action{1});
+            end
+            if numel(observation) > 200
+                fprintf('  Observation: %s...\n', observation(1:200));
+            else
+                fprintf('  Observation: %s\n', observation);
+            end
+            fprintf('\n');
         end
 
     end % private methods

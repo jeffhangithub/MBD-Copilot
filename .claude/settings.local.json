@@ -19,7 +19,8 @@
       "Bash(git -C \"c:/Users/Administrator/Documents/GitHub/MBD Copilot0410\" add src/+mbdc/ToolRegistry.m)",
       "Bash(git -C 'c:/Users/Administrator/Documents/GitHub/MBD Copilot0410' commit -m ':*)",
       "Bash(git -C \"c:/Users/Administrator/Documents/GitHub/MBD Copilot0410\" diff src/+mbdc/ClaudeClient.m)",
-      "mcp__matlab__run_matlab_file"
+      "mcp__matlab__run_matlab_file",
+      "Bash(git -C \"c:/Users/Administrator/Documents/GitHub/MBD Copilot0410\" diff src/+mbdc/AgentLoop.m)"
     ]
   }
 }
