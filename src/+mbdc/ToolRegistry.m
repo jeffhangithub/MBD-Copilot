@@ -39,6 +39,19 @@ classdef ToolRegistry
             };
         end
 
+        function isMCPTool = isMCPTool(toolName)
+            % 无论是旧的通用工具，还是新的封装工具，
+            % 只要它们最终需要交给 MATLAB 执行，都必须在这个名单里。
+            mcpTools = [ ...
+                "evaluate_matlab_code", "run_matlab_file", ...   % 旧工具
+                "detect_matlab_toolboxes", "check_matlab_code", ... % 旧工具
+                "matlab_execute", "simulink_get_model_context", ... % 新工具
+                "simulink_add_block", "simulink_add_line", ...      % 新工具
+                "simulink_set_param", "simulation_run" ...          % 新工具
+            ];
+            isMCPTool = any(mcpTools == string(toolName));
+        end
+
         function definitions = getClaudeToolDefinitions()
         % getClaudeToolDefinitions  Return tool definitions in Claude 3.5 tool_use JSON schema.
         %
