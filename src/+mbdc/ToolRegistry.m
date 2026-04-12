@@ -82,20 +82,20 @@ classdef ToolRegistry
         function names = getToolNames()
         % getToolNames  Return a string array of all tool names.
             names = [
+                % 旧工具 (MCP)
                 "evaluate_matlab_code"
                 "run_matlab_file"
                 "detect_matlab_toolboxes"
                 "check_matlab_code"
                 "get_simulink_context"
+                % 新工具 (Claude API)
+                "matlab_execute"
+                "simulink_get_model_context"
+                "simulink_add_block"
+                "simulink_add_line"
+                "simulink_set_param"
+                "simulation_run"
             ];
-        end
-
-        function isMCPTool = isMCPTool(toolName)
-        % isMCPTool  True if the tool should be routed through MCPBridge.
-        %            False means it is handled internally by the App.
-            mcpTools = ["evaluate_matlab_code", "run_matlab_file", ...
-                        "detect_matlab_toolboxes",  "check_matlab_code"];
-            isMCPTool = any(mcpTools == string(toolName));
         end
 
     end % public static

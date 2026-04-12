@@ -1,0 +1,18 @@
+{
+  "permissions": {
+    "allow": [
+      "mcp__matlab__detect_matlab_toolboxes",
+      "mcp__matlab__evaluate_matlab_code",
+      "Bash(git -C \"c:\\\\Users\\\\Administrator\\\\Documents\\\\GitHub\\\\MBD Copilot0410\" status)",
+      "Bash(git -C \"c:\\\\Users\\\\Administrator\\\\Documents\\\\GitHub\\\\MBD Copilot0410\" checkout agent-safety-setup/20260411)",
+      "Bash(git -C \"c:\\\\Users\\\\Administrator\\\\Documents\\\\GitHub\\\\MBD Copilot0410\" branch -a)",
+      "Bash(git -C \"c:\\\\Users\\\\Administrator\\\\Documents\\\\GitHub\\\\MBD Copilot0410\" checkout -b agent-safety-setup/20260411)",
+      "Bash(git -C \"c:\\\\Users\\\\Administrator\\\\Documents\\\\GitHub\\\\MBD Copilot0410\" diff src/+mbdc/ToolRegistry.m)",
+      "Bash(git -C \"c:\\\\Users\\\\Administrator\\\\Documents\\\\GitHub\\\\MBD Copilot0410\" add src/+mbdc/ToolRegistry.m)",
+      "Bash(git -C 'c:\\\\Users\\\\Administrator\\\\Documents\\\\GitHub\\\\MBD Copilot0410' commit -m ':*)",
+      "Bash(git -C \"c:\\\\Users\\\\Administrator\\\\Documents\\\\GitHub\\\\MBD Copilot0410\" log --oneline -3)",
+      "Bash(git -C \"c:\\\\Users\\\\Administrator\\\\Documents\\\\GitHub\\\\MBD Copilot0410\" add .gitignore README.md Doc/ MBDCopilot.m startup_MBDCopilot.m test_mcp_connection.m quick_mcp_test.m debug_mcp.m packaging/build_toolbox.m resources/chat_view.html src/+mbdc/AgentLoop.m src/+mbdc/ClaudeClient.m src/+mbdc/ConversationSession.m src/+mbdc/MCPBridge.m src/+mbdc/SessionManager.m src/+mbdc/SettingsDialog.m src/+mbdc/SettingsManager.m src/+mbdc/SimulinkContextReader.m src/+mbdc/ThemeManager.m)",
+      "Bash(git -C \"c:\\\\Users\\\\Administrator\\\\Documents\\\\GitHub\\\\MBD Copilot0410\" log --oneline -5)"
+    ]
+  }
+}
