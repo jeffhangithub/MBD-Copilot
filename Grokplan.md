@@ -22,48 +22,10 @@ Agent 可直接让 LLM 生成 MATLAB 代码 → MCP Server 执行 → 返回结�
 比直接解析 .slx（ZIP+XML）可靠 100 倍。
 
 备选：如果不想依赖 MCP，可直接用 MATLAB Engine for Python（matlab.engine.start_matlab()）实现相同功能。
+
 2. 核心组件设计（桌面端必须实现）
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
 组件功能关键实现点Agent 引擎ReAct 循环 + Skill 加载参考我们之前聊的 Agent Skills 标准（SKILL.md）。每个 Simulink 任务对应一个 Skill（e.g., “新建 Simscape 热传导模型”）。LLM Client调用 Claude/Codex API用 anthropic / openai SDK，支持 streaming + tool calling。把 MCP 工具描述注入 System Prompt。Tool Executor执行 MATLAB 命令首选 MCP（stdio transport），次选 MATLAB Engine for Python。支持文件读写、仿真运行、截图返回。Skill 系统Simulink 专用能力包创建 skills/simulink-model-builder/SKILL.md、skills/simulation-runner/ 等。元数据 + SOP（步骤：规划模型 → 添加模块 → 连接 → 仿真 → 验证）。状态管理模型持久化用本地文件夹（项目目录）存放 .slx、.m、仿真结果。Agent 启动时自动 load_system 当前模型。上下文工程防止 Token 爆炸Level 1（常驻 Skill 列表）+ Level 2（当前 Skill SOP）+ 动态压缩历史 Observation（仿真结果摘要）。
+
 3. Simulink 专用 Skills & Tools 设计（最核心）
 推荐先建以下 5 个核心 Skill（放在桌面 Agent 的 skills/ 目录）：
 
