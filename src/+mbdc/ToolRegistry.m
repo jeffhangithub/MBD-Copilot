@@ -45,9 +45,13 @@ classdef ToolRegistry
             mcpTools = [ ...
                 "evaluate_matlab_code", "run_matlab_file", ...   % 旧工具
                 "detect_matlab_toolboxes", "check_matlab_code", ... % 旧工具
-                "matlab_execute", "simulink_get_model_context", ... % 新工具
-                "simulink_add_block", "simulink_add_line", ...      % 新工具
-                "simulink_set_param", "simulation_run" ...          % 新工具
+                "matlab_execute", ...                              % 执行工具
+                "simulink_create_model", ...                       % 新工具：创建模型
+                "simulink_get_model_context", ...                  % 新工具：获取模型上下文
+                "simulink_add_block", ...                          % 新工具：添加模块
+                "simulink_connect_blocks", ...                     % 新工具：连接模块
+                "simulink_set_param", ...                          % 新工具：设置参数
+                "simulation_run" ...                               % 新工具：运行仿真
             ];
             isMCPTool = any(mcpTools == string(toolName));
         end
@@ -57,9 +61,10 @@ classdef ToolRegistry
         %
         %   Returns a MATLAB cell array containing tool definitions for:
         %     - matlab_execute: Execute arbitrary MATLAB commands
+        %     - simulink_create_model: Create a new Simulink model
         %     - simulink_get_model_context: Get model component summary
         %     - simulink_add_block: Add a block to a model
-        %     - simulink_add_line: Connect blocks with a line
+        %     - simulink_connect_blocks: Connect two blocks with a signal line
         %     - simulink_set_param: Set block/model parameter
         %     - simulation_run: Run Simulink simulation
         %
@@ -71,9 +76,10 @@ classdef ToolRegistry
 
             definitions = {
                 mbdc.ToolRegistry.toolMatlabExecute()
+                mbdc.ToolRegistry.toolSimulinkCreateModel()
                 mbdc.ToolRegistry.toolSimulinkGetModelContext()
                 mbdc.ToolRegistry.toolSimulinkAddBlock()
-                mbdc.ToolRegistry.toolSimulinkAddLine()
+                mbdc.ToolRegistry.toolSimulinkConnectBlocks()
                 mbdc.ToolRegistry.toolSimulinkSetParam()
                 mbdc.ToolRegistry.toolSimulationRun()
             };
@@ -90,9 +96,10 @@ classdef ToolRegistry
                 "get_simulink_context"
                 % 新工具 (Claude API)
                 "matlab_execute"
+                "simulink_create_model"
                 "simulink_get_model_context"
                 "simulink_add_block"
-                "simulink_add_line"
+                "simulink_connect_blocks"
                 "simulink_set_param"
                 "simulation_run"
             ];
@@ -180,6 +187,30 @@ classdef ToolRegistry
             t.input_schema.required = {'code'};
         end
 
+        function t = toolSimulinkCreateModel()
+        % toolSimulinkCreateModel  Tool definition for simulink_create_model
+            t.name        = 'simulink_create_model';
+            t.description = ['Create a new Simulink model. ' ...
+                'Creates an empty model with the specified name and optionally saves it to a path. ' ...
+                'Use this at the start of a new modeling task.'];
+            t.input_schema.type = 'object';
+            t.input_schema.properties.modelName.type        = 'string';
+            t.input_schema.properties.modelName.description = ...
+                ['Name for the new model (without .slx or .mdl extension). ' ...
+                'Must be a valid MATLAB identifier. ' ...
+                'Example: "myController" or "thermalModel".'];
+            t.input_schema.properties.savePath.type        = 'string';
+            t.input_schema.properties.savePath.description = ...
+                ['Optional: absolute path where the model will be saved. ' ...
+                'If not specified, the model is created in memory only. ' ...
+                'Example: "C:/Projects/MBD/model.slx" or "models/myModel.mdl".'];
+            t.input_schema.properties.template.type        = 'string';
+            t.input_schema.properties.template.description = ...
+                ['Optional: name of a model template to use as a starting point. ' ...
+                'Common templates: "blank" (default empty model), "AUTOSAR" (for AUTOSAR models).'];
+            t.input_schema.required = {'modelName'};
+        end
+
         function t = toolSimulinkGetModelContext()
         % toolSimulinkGetModelContext  Tool definition for simulink_get_model_context
             t.name        = 'simulink_get_model_context';
@@ -215,6 +246,35 @@ classdef ToolRegistry
                 ['Name for the new block (optional, defaults to block type name). ' ...
                 'Must be a valid MATLAB identifier.'];
             t.input_schema.required = {'blockType', 'targetPath'};
+        end
+
+        function t = toolSimulinkConnectBlocks()
+        % toolSimulinkConnectBlocks  Tool definition for simulink_connect_blocks
+            t.name        = 'simulink_connect_blocks';
+            t.description = ['Connect two blocks (or ports) in a Simulink model with a signal line. ' ...
+                'Creates a connection between a source port and a destination port. ' ...
+                'This is the preferred tool for connecting blocks after adding them.'];
+            t.input_schema.type = 'object';
+            t.input_schema.properties.modelName.type        = 'string';
+            t.input_schema.properties.modelName.description = ...
+                'Name of the Simulink model containing the blocks.';
+            t.input_schema.properties.srcBlock.type        = 'string';
+            t.input_schema.properties.srcBlock.description = ...
+                ['Source block name or path. Format: "BlockName" or "Subsystem/BlockName". ' ...
+                'Example: "Constant" or "MySubsystem/Gain1".'];
+            t.input_schema.properties.srcPort.type        = 'number';
+            t.input_schema.properties.srcPort.description = ...
+                ['Source port number (1-based). Default is 1 (first output port). ' ...
+                'Example: 1 for the first output port.'];
+            t.input_schema.properties.dstBlock.type        = 'string';
+            t.input_schema.properties.dstBlock.description = ...
+                ['Destination block name or path. Format: "BlockName" or "Subsystem/BlockName". ' ...
+                'Example: "Scope" or "MySubsystem/PID".'];
+            t.input_schema.properties.dstPort.type        = 'number';
+            t.input_schema.properties.dstPort.description = ...
+                ['Destination port number (1-based). Default is 1 (first input port). ' ...
+                'Example: 1 for the first input port.'];
+            t.input_schema.required = {'modelName', 'srcBlock', 'dstBlock'};
         end
 
         function t = toolSimulinkAddLine()
