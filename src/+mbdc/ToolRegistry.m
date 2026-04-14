@@ -40,18 +40,11 @@ classdef ToolRegistry
         end
 
         function isMCPTool = isMCPTool(toolName)
-            % 无论是旧的通用工具，还是新的封装工具，
-            % 只要它们最终需要交给 MATLAB 执行，都必须在这个名单里。
+            % 旧工具通过 MCP 执行
+            % 新工具（simulink_*, simulation_run）通过本地 MATLAB 执行
             mcpTools = [ ...
                 "evaluate_matlab_code", "run_matlab_file", ...   % 旧工具
-                "detect_matlab_toolboxes", "check_matlab_code", ... % 旧工具
-                "matlab_execute", ...                              % 执行工具
-                "simulink_create_model", ...                       % 新工具：创建模型
-                "simulink_get_model_context", ...                  % 新工具：获取模型上下文
-                "simulink_add_block", ...                          % 新工具：添加模块
-                "simulink_connect_blocks", ...                     % 新工具：连接模块
-                "simulink_set_param", ...                          % 新工具：设置参数
-                "simulation_run" ...                               % 新工具：运行仿真
+                "detect_matlab_toolboxes", "check_matlab_code" ... % 旧工具
             ];
             isMCPTool = any(mcpTools == string(toolName));
         end
@@ -59,29 +52,24 @@ classdef ToolRegistry
         function definitions = getClaudeToolDefinitions()
         % getClaudeToolDefinitions  Return tool definitions in Claude 3.5 tool_use JSON schema.
         %
-        %   Returns a MATLAB cell array containing tool definitions for:
-        %     - matlab_execute: Execute arbitrary MATLAB commands
-        %     - simulink_create_model: Create a new Simulink model
-        %     - simulink_get_model_context: Get model component summary
-        %     - simulink_add_block: Add a block to a model
-        %     - simulink_connect_blocks: Connect two blocks with a signal line
-        %     - simulink_set_param: Set block/model parameter
-        %     - simulation_run: Run Simulink simulation
+        %   Returns only MCP Server tools that are actually implemented:
+        %     - evaluate_matlab_code: Execute arbitrary MATLAB code (for Simulink operations)
+        %     - run_matlab_file: Execute a MATLAB script file
+        %     - detect_matlab_toolboxes: List installed toolboxes
+        %     - check_matlab_code: Static analysis of MATLAB code
+        %     - get_simulink_context: Read current Simulink model state
+        %
+        %   All Simulink operations (new_system, add_block, etc.) are performed
+        %   via evaluate_matlab_code with MATLAB/Simulink API commands.
         %
         %   Format:符合 Claude 3.5 tool_use JSON schema
-        %
-        %   Usage:
-        %     definitions = mbdc.ToolRegistry.getClaudeToolDefinitions();
-        %     disp(jsonencode(definitions{1}));  % 查看第一个工具定义
 
             definitions = {
-                mbdc.ToolRegistry.toolMatlabExecute()
-                mbdc.ToolRegistry.toolSimulinkCreateModel()
-                mbdc.ToolRegistry.toolSimulinkGetModelContext()
-                mbdc.ToolRegistry.toolSimulinkAddBlock()
-                mbdc.ToolRegistry.toolSimulinkConnectBlocks()
-                mbdc.ToolRegistry.toolSimulinkSetParam()
-                mbdc.ToolRegistry.toolSimulationRun()
+                mbdc.ToolRegistry.toolEvaluateMatlabCode()
+                mbdc.ToolRegistry.toolRunMatlabFile()
+                mbdc.ToolRegistry.toolDetectToolboxes()
+                mbdc.ToolRegistry.toolCheckMatlabCode()
+                mbdc.ToolRegistry.toolGetSimulinkContext()
             };
         end
 

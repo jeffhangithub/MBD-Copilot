@@ -131,13 +131,15 @@ classdef AgentLoop < handle
                 step = step + 1;
 
                 % === UI Feedback: Update status ===
-                obj.updateStatus(sprintf('Agent 正在执行第 %d/%d 步...', step, maxSteps));
+                obj.updateStatus(sprintf('Agent executing step %d/%d...', step, maxSteps));
                 drawnow;
 
                 % === Step A: Think - Get next action from Claude ===
                 try
-                    resp = obj.Claude.sendMessageWithTools( ...
+                    % 直接调用 sendMessage（支持多轮对话）+ 手动解析
+                    apiResp = obj.Claude.sendMessage( ...
                         obj.Session.getMessages(), systemPrompt, tools);
+                    resp = obj.Claude.parseToolResponsePublic(apiResp);
                 catch ME
                     % Network or API error - propagate to next round
                     errorObs = sprintf('[API Error] %s', ME.message);
@@ -208,7 +210,7 @@ classdef AgentLoop < handle
             end
 
             % Final status
-            obj.updateStatus(sprintf('Agent 完成 (%d 步)', step));
+            obj.updateStatus(sprintf('Agent completed (%d steps)', step));
             drawnow;
 
             % Build final result
@@ -297,7 +299,11 @@ classdef AgentLoop < handle
         end
 
         function result = executeTool(obj, toolName, toolInput)
-        % executeTool  Route a tool call to MCPBridge or the internal handler.
+        % executeTool  Route a tool call to MCPBridge or internal handler.
+        %
+        %   All tools except 'get_simulink_context' are routed through the
+        %   MATLAB MCP Server via callTool(). The MCP Server's
+        %   evaluate_matlab_code tool can execute any MATLAB/Simulink API.
             result.content = '';
             result.isError = false;
 
@@ -355,9 +361,9 @@ classdef AgentLoop < handle
         function emitThinking(obj, currentStep, maxSteps)
         % emitThinking  Emit thinking state to UI.
             if currentStep == 0
-                msg = 'Agent 开始思考...';
+                msg = 'Agent is thinking...';
             else
-                msg = sprintf('Agent 正在执行第 %d/%d 步...', currentStep, maxSteps);
+                msg = sprintf('Agent executing step %d/%d...', currentStep, maxSteps);
             end
             obj.emit('thinking', struct('visible', true, 'message', msg));
         end

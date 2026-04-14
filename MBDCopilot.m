@@ -55,6 +55,12 @@ classdef MBDCopilot < handle
         SessionMgr      mbdc.SessionManager
         AgentLoop_      mbdc.AgentLoop      % underscore avoids name clash
         IsProcessing    logical = false
+        IsInitializing  logical = true      % blocks input during initBackend
+
+        % ── Debug Window ──────────────────────────────────────────────
+        DebugFigure     matlab.ui.Figure
+        DebugTextArea   matlab.ui.control.TextArea
+        DebugBtn        matlab.ui.control.Button
 
         % ── Resources ───────────────────────────────────────────────────
         ResourceDir     string
@@ -88,6 +94,11 @@ classdef MBDCopilot < handle
             try
                 if ~isempty(app.UIFigure) && isvalid(app.UIFigure)
                     delete(app.UIFigure);
+                end
+            catch; end
+            try
+                if ~isempty(app.DebugFigure) && isvalid(app.DebugFigure)
+                    delete(app.DebugFigure);
                 end
             catch; end
         end
@@ -138,8 +149,8 @@ classdef MBDCopilot < handle
                 'BackgroundColor', c.sidebarBg, ...
                 'BorderType', 'none');
 
-            app.SideGrid = uigridlayout(app.SidePanel, [6 1]);
-            app.SideGrid.RowHeight    = {44, 36, '1x', 36, 1, 36};
+            app.SideGrid = uigridlayout(app.SidePanel, [7 1]);
+            app.SideGrid.RowHeight    = {44, 36, '1x', 36, 1, 36, 36};
             app.SideGrid.Padding      = [8 8 8 8];
             app.SideGrid.RowSpacing   = 6;
             app.SideGrid.BackgroundColor = c.sidebarBg;
@@ -186,6 +197,14 @@ classdef MBDCopilot < handle
                 'FontColor',        c.textTertiary, ...
                 'BackgroundColor',  c.buttonBg, ...
                 'ButtonPushedFcn',  @(~,~) app.openSettings());
+
+            % Debug button
+            app.DebugBtn = uibutton(app.SideGrid, 'push', ...
+                'Text',             'Debug Window', ...
+                'FontSize',         11, ...
+                'FontColor',        c.textTertiary, ...
+                'BackgroundColor',  c.buttonBg, ...
+                'ButtonPushedFcn',  @(~,~) app.toggleDebugWindow());
         end
 
         function buildChatArea(app)
@@ -298,6 +317,11 @@ classdef MBDCopilot < handle
                 app.Session = mbdc.ConversationSession();
             end
 
+            % Set default system prompt if not already set
+            if isempty(app.Session.SystemPrompt)
+                app.Session.SystemPrompt = mbdc.SettingsManager.defaultSystemPrompt();
+            end
+
             app.updateSessionList();
 
             % Build Claude client from saved settings
@@ -330,6 +354,7 @@ classdef MBDCopilot < handle
         end
 
         function postWelcome(app)
+            app.IsInitializing = false;  % Allow user input now
             app.chatAppend('system', ...
                 'Welcome to MBD Copilot. Configure your API key in Settings, then start chatting.');
         end
@@ -337,6 +362,10 @@ classdef MBDCopilot < handle
         % ── Event Handlers ──────────────────────────────────────────────
 
         function onSend(app)
+            if app.IsInitializing
+                app.setStatus('Still initializing, please wait...');
+                return;
+            end
             if app.IsProcessing, return; end
             text = strtrim(strjoin(app.InputArea.Value, newline));
             if isempty(text), return; end
@@ -352,12 +381,40 @@ classdef MBDCopilot < handle
         end
 
         function runAgent(app, text)
+            % Use onCleanup to ensure IsProcessing is always reset
+            cleanup = onCleanup(@() app.setProcessing(false));
             try
+                % Check if AgentLoop is initialized
+                if isempty(app.AgentLoop_) || ~isvalid(app.AgentLoop_)
+                    app.dispatchError('Agent is still initializing. Please wait a moment and try again.');
+                    return;
+                end
+                if app.AgentLoop_.IsRunning
+                    app.dispatchError('A response is already in progress. Please wait.');
+                    return;
+                end
                 app.AgentLoop_.run(text);
             catch ME
-                app.onAgentEvent(struct('type','error','message',ME.message));
+                % Show full error with stack trace in command window
+                fprintf('[runAgent Error]\n');
+                fprintf('  Message: %s\n', ME.message);
+                fprintf('  Stack:\n');
+                for i = 1:numel(ME.stack)
+                    fprintf('    [%d] %s (line %d)\n', i, ME.stack(i).name, ME.stack(i).line);
+                end
+                app.dispatchError(ME.message);
             end
-            app.setProcessing(false);
+            % onCleanup will call setProcessing(false)
+        end
+
+        function dispatchError(app, msg)
+        % dispatchError  Safely dispatch an error message to the UI.
+            try
+                app.onAgentEvent(struct('type','error','message', msg));
+            catch
+                % If UI dispatch fails, at least show in command window
+                fprintf('[dispatchError] Failed to update UI: %s\n', msg);
+            end
         end
 
         function onAgentEvent(app, ev)
@@ -365,6 +422,9 @@ classdef MBDCopilot < handle
             if ~isstruct(ev) || ~isfield(ev, 'type')
                 return;
             end
+
+            % Log to debug window (if open)
+            app.onDebugEvent(ev);
 
             switch ev.type
                 case 'assistantText'
@@ -547,6 +607,180 @@ classdef MBDCopilot < handle
             end
         end
 
+        % ── Debug Window ──────────────────────────────────────────────
+
+        function toggleDebugWindow(app)
+            if isempty(app.DebugFigure) || ~isvalid(app.DebugFigure)
+                app.openDebugWindow();
+            else
+                figure(app.DebugFigure);
+            end
+        end
+
+        function openDebugWindow(app)
+            c = app.ThemeColors;
+
+            app.DebugFigure = uifigure( ...
+                'Name',        'MBD Copilot - Debug Console', ...
+                'Position',    [100 100 800 600], ...
+                'Color',       c.background, ...
+                'WindowStyle', 'docked');
+
+            debugGrid = uigridlayout(app.DebugFigure, [1 1]);
+            debugGrid.Padding = [5 5 5 5];
+
+            toolbarGrid = uigridlayout(debugGrid, [1 4]);
+            toolbarGrid.RowHeight = {30};
+            toolbarGrid.ColumnSpacing = 5;
+
+            uilabel(toolbarGrid, ...
+                'Text', 'Debug Console - LLM Conversation Log', ...
+                'FontSize', 11, 'FontColor', c.textPrimary);
+
+            uibutton(toolbarGrid, 'push', ...
+                'Text', 'Clear', ...
+                'FontSize', 10, ...
+                'ButtonPushedFcn', @(~,~) app.clearDebugLog());
+
+            uibutton(toolbarGrid, 'push', ...
+                'Text', 'Copy', ...
+                'FontSize', 10, ...
+                'ButtonPushedFcn', @(~,~) app.copyDebugLog());
+
+            uilabel(toolbarGrid, 'Text', '');
+
+            app.DebugTextArea = uitextarea(debugGrid, ...
+                'Editable',     false, ...
+                'FontName',    'Courier New', ...
+                'FontSize',    9, ...
+                'FontColor',   c.textPrimary, ...
+                'BackgroundColor', c.panelBg, ...
+                'Value',       {app.getDebugHeader()}, ...
+                'Layout',     matlab.ui.layout.GridLayoutOptions('Row', 2, 'Column', 1));
+        end
+
+        function txt = getDebugHeader(app)
+            % Ensure we have a system prompt
+            sysPrompt = '';
+            try
+                if ~isempty(app.Session) && ~isempty(app.Session.SystemPrompt)
+                    sysPrompt = app.Session.SystemPrompt;
+                end
+            catch
+                % Fallback to default
+            end
+            if isempty(sysPrompt)
+                sysPrompt = mbdc.SettingsManager.defaultSystemPrompt();
+            end
+
+            txt = sprintf([...
+                '================================================================================\n', ...
+                'MBD Copilot - Debug Console\n', ...
+                '================================================================================\n', ...
+                'Time: %s\n', ...
+                'API: %s\n', ...
+                'Model: %s\n', ...
+                '--------------------------------------------------------------------------------\n', ...
+                'SYSTEM PROMPT:\n', ...
+                '--------------------------------------------------------------------------------\n', ...
+                '%s\n', ...
+                '================================================================================\n', ...
+                'CONVERSATION LOG:\n', ...
+                '================================================================================\n'], ...
+                char(datetime('now')), ...
+                mbdc.SettingsManager.get('BaseURL', 'https://api.anthropic.com'), ...
+                mbdc.SettingsManager.get('Model', 'claude-sonnet-4-6'), ...
+                sysPrompt);
+        end
+
+        function onDebugEvent(app, ev)
+            if isempty(app.DebugTextArea) || ~isvalid(app.DebugTextArea)
+                return;
+            end
+
+            try
+                ts = char(datetime('now', 'Format', 'HH:mm:ss.SSS'));
+                line = '';
+
+                switch ev.type
+                    case 'thinking'
+                        msg = '';
+                        if isfield(ev, 'message'), msg = ev.message; end
+                        line = sprintf('[%s] THINKING: %s', ts, msg);
+
+                    case 'toolCall'
+                        toolName = '';
+                        if isfield(ev, 'toolName'), toolName = ev.toolName; end
+                        line = sprintf('[%s] TOOL_CALL: %s', ts, toolName);
+                        if isfield(ev, 'toolInput') && ~isempty(fieldnames(ev.toolInput))
+                            argsJson = jsonencode(ev.toolInput);
+                            line = sprintf('%s\n         Args: %s', line, argsJson);
+                        end
+
+                    case 'toolResult'
+                        toolName = '';
+                        if isfield(ev, 'toolName'), toolName = ev.toolName; end
+                        isError = false;
+                        if isfield(ev, 'isError'), isError = ev.isError; end
+                        result = '';
+                        if isfield(ev, 'result'), result = ev.result; end
+                        status = 'OK';
+                        if isError, status = 'ERROR'; end
+                        if length(result) > 300
+                            result = [result(1:300), '...'];
+                        end
+                        line = sprintf('[%s] TOOL_RESULT [%s]: %s\n         Tool: %s', ts, status, result, toolName);
+
+                    case 'statusUpdate'
+                        msg = '';
+                        if isfield(ev, 'message'), msg = ev.message; end
+                        line = sprintf('[%s] STATUS: %s', ts, msg);
+
+                    case 'error'
+                        msg = '';
+                        if isfield(ev, 'message'), msg = ev.message; end
+                        line = sprintf('[%s] ERROR: %s', ts, msg);
+
+                    case 'done'
+                        line = sprintf('[%s] DONE', ts);
+
+                    case 'assistantText'
+                        txt = '';
+                        if isfield(ev, 'text'), txt = ev.text; end
+                        if length(txt) > 200
+                            txt = [txt(1:200), '...'];
+                        end
+                        line = sprintf('[%s] ASSISTANT_TEXT: %s', ts, txt);
+                end
+
+                if ~isempty(line)
+                    currentValue = app.DebugTextArea.Value;
+                    if iscell(currentValue)
+                        currentValue{end+1} = line;
+                    else
+                        currentValue = {currentValue; line};
+                    end
+                    app.DebugTextArea.Value = currentValue;
+                    drawnow;
+                end
+            catch
+            end
+        end
+
+        function clearDebugLog(app)
+            if ~isempty(app.DebugTextArea) && isvalid(app.DebugTextArea)
+                app.DebugTextArea.Value = {app.getDebugHeader()};
+            end
+        end
+
+        function copyDebugLog(app)
+            if ~isempty(app.DebugTextArea) && isvalid(app.DebugTextArea)
+                clipContent = strjoin(app.DebugTextArea.Value, newline);
+                clipboard('copy', clipContent);
+                app.setStatus('Debug log copied to clipboard');
+            end
+        end
+
         % ── Settings Panel ──────────────────────────────────────────────
 
         function openSettings(app)
@@ -721,9 +955,13 @@ classdef MBDCopilot < handle
         end
 
         function setStatus(app, txt)
-            if isempty(app.StatusLabel) || ~isvalid(app.StatusLabel), return; end
-            app.StatusLabel.Text = char(txt);
-            drawnow limitrate
+            try
+                if isempty(app.StatusLabel) || ~isvalid(app.StatusLabel), return; end
+                app.StatusLabel.Text = char(txt);
+                drawnow limitrate
+            catch
+                % Silently ignore status update errors
+            end
         end
 
         function setProcessing(app, tf)

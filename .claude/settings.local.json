@@ -20,7 +20,11 @@
       "Bash(git -C 'c:/Users/Administrator/Documents/GitHub/MBD Copilot0410' commit -m ':*)",
       "Bash(git -C \"c:/Users/Administrator/Documents/GitHub/MBD Copilot0410\" diff src/+mbdc/ClaudeClient.m)",
       "mcp__matlab__run_matlab_file",
-      "Bash(git -C \"c:/Users/Administrator/Documents/GitHub/MBD Copilot0410\" diff src/+mbdc/AgentLoop.m)"
+      "Bash(git -C \"c:/Users/Administrator/Documents/GitHub/MBD Copilot0410\" diff src/+mbdc/AgentLoop.m)",
+      "mcp__matlab__check_matlab_code",
+      "WebFetch(domain:minimax-algeng-chat-tts.oss-cn-wulanchabu.aliyuncs.com)",
+      "Bash(taskkill /F /IM MATLAB.exe)",
+      "Bash(start \"\" \"C:\\\\Program Files\\\\MATLAB\\\\R2026a\\\\bin\\\\matlab.exe\" -r \"cd 'C:\\\\Users\\\\Administrator\\\\Documents\\\\GitHub\\\\MBD Copilot0410'; addpath\\(genpath\\(pwd\\)\\); MBDCopilot.run\\(\\); pause\")"
     ]
   }
 }

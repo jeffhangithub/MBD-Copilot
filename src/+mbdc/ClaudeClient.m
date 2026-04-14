@@ -162,6 +162,12 @@ classdef ClaudeClient < handle
             resp = obj.parseToolResponse(apiResp);
         end
 
+        function resp = parseToolResponsePublic(obj, apiResp)
+        % parseToolResponsePublic  Public wrapper for parseToolResponse.
+        %   Allows external callers (like AgentLoop) to parse tool responses.
+            resp = obj.parseToolResponse(apiResp);
+        end
+
     end % public methods
 
     % ------------------------------------------------------------------ %
