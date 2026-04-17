@@ -50,6 +50,14 @@ classdef MBDCopilot < handle
         AttachModelBtn  matlab.ui.control.Button
         StatusLabel     matlab.ui.control.Label
 
+        % Right sidebar
+        RightPanel      matlab.ui.container.Panel
+        RightTabGroup   matlab.ui.container.TabGroup
+        RoleDropDown   matlab.ui.control.DropDown
+        ProgressText   matlab.ui.control.TextArea
+        LogTextArea    matlab.ui.control.TextArea
+        RoleManager_   mbdc.RoleManager
+
         % ── Backend ─────────────────────────────────────────────────────
         Session         mbdc.ConversationSession
         SessionMgr      mbdc.SessionManager
@@ -61,6 +69,10 @@ classdef MBDCopilot < handle
         DebugFigure     matlab.ui.Figure
         DebugTextArea   matlab.ui.control.TextArea
         DebugBtn        matlab.ui.control.Button
+
+        % ── Right Sidebar Components ──────────────────────────────────
+        ActivityLog     mbdc.ActivityLogPanel
+        ProgressReporter_ mbdc.ProgressReporter
 
         % ── Resources ───────────────────────────────────────────────────
         ResourceDir     string
@@ -131,8 +143,8 @@ classdef MBDCopilot < handle
             end
             app.UIFigure.CloseRequestFcn = @(~,~) app.onClose();
 
-            app.MainGrid = uigridlayout(app.UIFigure, [1 2]);
-            app.MainGrid.ColumnWidth  = {220, '1x'};
+            app.MainGrid = uigridlayout(app.UIFigure, [1 3]);
+            app.MainGrid.ColumnWidth  = {220, '1x', 280};
             app.MainGrid.RowHeight    = {'1x'};
             app.MainGrid.Padding      = [0 0 0 0];
             app.MainGrid.ColumnSpacing = 0;
@@ -140,6 +152,7 @@ classdef MBDCopilot < handle
 
             app.buildSidebar();
             app.buildChatArea();
+            app.buildRightSidebar();
         end
 
         function buildSidebar(app)
@@ -149,19 +162,31 @@ classdef MBDCopilot < handle
                 'BackgroundColor', c.sidebarBg, ...
                 'BorderType', 'none');
 
-            app.SideGrid = uigridlayout(app.SidePanel, [7 1]);
-            app.SideGrid.RowHeight    = {44, 36, '1x', 36, 1, 36, 36};
+            app.SideGrid = uigridlayout(app.SidePanel, [6 2]);
+            app.SideGrid.RowHeight    = {44, 36, '1x', 36, 1, 36};
+            app.SideGrid.ColumnWidth  = {'1x', 36};
             app.SideGrid.Padding      = [8 8 8 8];
             app.SideGrid.RowSpacing   = 6;
+            app.SideGrid.ColumnSpacing = 4;
             app.SideGrid.BackgroundColor = c.sidebarBg;
 
-            % Title
+            % Title (left column)
             app.TitleLabel = uilabel(app.SideGrid, ...
                 'Text',      'MBD Copilot', ...
                 'FontSize',  15, ...
                 'FontWeight','bold', ...
                 'FontColor', c.textPrimary, ...
                 'HorizontalAlignment', 'left');
+
+            % Settings gear icon (right column)
+            app.SettingsBtn = uibutton(app.SideGrid, 'push', ...
+                'Icon',             fullfile(matlabroot,'toolbox','matlab','icons','gear.png'), ...
+                'Tooltip',          'Settings', ...
+                'FontSize',         10, ...
+                'FontColor',        c.textTertiary, ...
+                'BackgroundColor',  'transparent', ...
+                'BorderType',       'none', ...
+                'ButtonPushedFcn',  @(~,~) app.openSettings());
 
             % New session button
             app.NewSessionBtn = uibutton(app.SideGrid, 'push', ...
@@ -170,14 +195,32 @@ classdef MBDCopilot < handle
                 'FontColor',        c.textPrimary, ...
                 'BackgroundColor',  c.buttonBg, ...
                 'ButtonPushedFcn',  @(~,~) app.onNewSession());
+            app.NewSessionBtn.Layout.Row = 2;
+            app.NewSessionBtn.Layout.Column = [1 2];
 
-            % Session list
-            app.SessionList = uilistbox(app.SideGrid, ...
-                'Items',            {}, ...
-                'FontSize',         11, ...
+            % Session history clock icon (replaces SessionList)
+            app.SessionList = uibutton(app.SideGrid, 'push', ...
+                'Icon',             fullfile(matlabroot,'toolbox','matlab','icons','history.png'), ...
+                'Tooltip',          'Session History', ...
+                'FontSize',         10, ...
                 'FontColor',        c.textSecondary, ...
-                'BackgroundColor',  c.sidebarBg, ...
-                'ValueChangedFcn',  @(~,~) app.onSessionSelected());
+                'BackgroundColor',  'transparent', ...
+                'BorderType',       'none', ...
+                'ButtonPushedFcn',  @(~,~) app.onShowSessionHistory());
+            app.SessionList.Layout.Row = 3;
+            app.SessionList.Layout.Column = 1;
+
+            % + icon for new session (next to clock)
+            newSessionIconBtn = uibutton(app.SideGrid, 'push', ...
+                'Icon',             fullfile(matlabroot,'toolbox','matlab','icons','file_new.png'), ...
+                'Tooltip',          'New Session', ...
+                'FontSize',         10, ...
+                'FontColor',        c.textSecondary, ...
+                'BackgroundColor',  'transparent', ...
+                'BorderType',       'none', ...
+                'ButtonPushedFcn',  @(~,~) app.onNewSession());
+            newSessionIconBtn.Layout.Row = 3;
+            newSessionIconBtn.Layout.Column = 2;
 
             % Delete session button
             app.DeleteSessionBtn = uibutton(app.SideGrid, 'push', ...
@@ -186,17 +229,13 @@ classdef MBDCopilot < handle
                 'FontColor',        c.error, ...
                 'BackgroundColor',  c.buttonBg, ...
                 'ButtonPushedFcn',  @(~,~) app.onDeleteSession());
+            app.DeleteSessionBtn.Layout.Row = 4;
+            app.DeleteSessionBtn.Layout.Column = [1 2];
 
             % Divider (empty panel)
-            uipanel(app.SideGrid, 'BackgroundColor', c.divider, 'BorderType','none');
-
-            % Settings button
-            app.SettingsBtn = uibutton(app.SideGrid, 'push', ...
-                'Text',             'Settings', ...
-                'FontSize',         11, ...
-                'FontColor',        c.textTertiary, ...
-                'BackgroundColor',  c.buttonBg, ...
-                'ButtonPushedFcn',  @(~,~) app.openSettings());
+            dividerPanel = uipanel(app.SideGrid, 'BackgroundColor', c.divider, 'BorderType','none');
+            dividerPanel.Layout.Row = 5;
+            dividerPanel.Layout.Column = [1 2];
 
             % Debug button
             app.DebugBtn = uibutton(app.SideGrid, 'push', ...
@@ -205,6 +244,8 @@ classdef MBDCopilot < handle
                 'FontColor',        c.textTertiary, ...
                 'BackgroundColor',  c.buttonBg, ...
                 'ButtonPushedFcn',  @(~,~) app.toggleDebugWindow());
+            app.DebugBtn.Layout.Row = 6;
+            app.DebugBtn.Layout.Column = [1 2];
         end
 
         function buildChatArea(app)
@@ -298,6 +339,126 @@ classdef MBDCopilot < handle
                 'HorizontalAlignment', 'left');
         end
 
+        function buildRightSidebar(app)
+            c = app.ThemeColors;
+
+            app.RightPanel = uipanel(app.MainGrid, ...
+                'BackgroundColor', c.sidebarBg, ...
+                'BorderType', 'none');
+
+            % Tab group for right sidebar
+            app.RightTabGroup = uitabgroup(app.RightPanel);
+            app.RightTabGroup.TabLocation = 'top';
+
+            % Tab 1: Role Selection
+            tab1 = uitab(app.RightTabGroup, 'Title', 'Role');
+            tab1.BackgroundColor = c.sidebarBg;
+            app.buildRoleTab(tab1);
+
+            % Tab 2: Progress
+            tab2 = uitab(app.RightTabGroup, 'Title', 'Progress');
+            tab2.BackgroundColor = c.sidebarBg;
+            app.buildProgressTab(tab2);
+
+            % Tab 3: Activity Log
+            tab3 = uitab(app.RightTabGroup, 'Title', 'Log');
+            tab3.BackgroundColor = c.sidebarBg;
+            app.buildLogTab(tab3);
+        end
+
+        function buildRoleTab(app, parent)
+            c = app.ThemeColors;
+
+            grid = uigridlayout(parent, [3 1]);
+            grid.Padding = [8 8 8 8];
+            grid.RowSpacing = 8;
+            grid.BackgroundColor = c.sidebarBg;
+
+            % Title
+            titleLbl = uilabel(grid, ...
+                'Text', 'Select Role', ...
+                'FontSize', 11, ...
+                'FontWeight', 'bold', ...
+                'FontColor', c.textPrimary);
+
+            % Role dropdown
+            app.RoleDropDown = uidropdown(grid, ...
+                'Placeholder', 'Loading roles...', ...
+                'FontSize', 10, ...
+                'FontColor', c.textPrimary, ...
+                'BackgroundColor', c.panelBg, ...
+                'ValueChangedFcn', @(~,~) app.onRoleSelected());
+
+            % Role description
+            descLbl = uilabel(grid, ...
+                'Text', 'Choose a role for the AI assistant', ...
+                'FontSize', 9, ...
+                'FontColor', c.textMuted, ...
+                'WordWrap', 'on');
+
+            % Initialize role manager and populate dropdown
+            app.RoleManager_ = mbdc.RoleManager();
+            app.RoleManager_.loadRoles();
+            roleNames = app.RoleManager_.getRoleNames();
+            if ~isempty(roleNames)
+                app.RoleDropDown.Items = roleNames;
+                app.RoleDropDown.Value = roleNames{1};
+            end
+        end
+
+        function buildProgressTab(app, parent)
+            c = app.ThemeColors;
+
+            grid = uigridlayout(parent, [1 1]);
+            grid.Padding = [8 8 8 8];
+            grid.BackgroundColor = c.sidebarBg;
+
+            app.ProgressText = uitextarea(grid, ...
+                'Editable', false, ...
+                'FontSize', 9, ...
+                'FontColor', c.textSecondary, ...
+                'BackgroundColor', c.panelBg, ...
+                'Value', {'No active task'});
+        end
+
+        function buildLogTab(app, parent)
+            c = app.ThemeColors;
+
+            grid = uigridlayout(parent, [1 1]);
+            grid.Padding = [8 8 8 8];
+            grid.BackgroundColor = c.sidebarBg;
+
+            app.LogTextArea = uitextarea(grid, ...
+                'Editable', false, ...
+                'FontSize', 8, ...
+                'FontName', 'Courier New', ...
+                'FontColor', c.textSecondary, ...
+                'BackgroundColor', c.panelBg);
+        end
+
+        function onRoleSelected(app)
+        % onRoleSelected  Handle role dropdown selection change.
+            if isempty(app.RoleDropDown.Value) || isempty(app.RoleManager_)
+                return;
+            end
+
+            roleName = app.RoleDropDown.Value;
+            role = app.RoleManager_.loadRole(roleName);
+
+            if ~isempty(role) && ~isempty(role.systemPrompt)
+                % Update session system prompt
+                app.Session.SystemPrompt = role.systemPrompt;
+
+                % Update AgentLoop if exists
+                if ~isempty(app.AgentLoop_)
+                    app.AgentLoop_.Session.SystemPrompt = role.systemPrompt;
+                end
+
+                % Show confirmation
+                app.chatAppend('system', sprintf('Switched to role: %s', roleName));
+            end
+        end
+
         % ── Backend Init ────────────────────────────────────────────────
 
         function initBackend(app)
@@ -351,6 +512,21 @@ classdef MBDCopilot < handle
             % Create agent loop
             app.AgentLoop_ = mbdc.AgentLoop(claude, mcp, app.Session);
             app.AgentLoop_.OnEvent = @(ev) app.onAgentEvent(ev);
+
+            % Set initial LLM status (connected if we got here without error)
+            app.AgentLoop_.setLLMStatus('connected');
+
+            % Set MCP status based on whether MCP started successfully
+            if ~isempty(mcp) && mcp.IsRunning
+                app.AgentLoop_.setMCPStatus('connected');
+            end
+
+            % Initialize right sidebar components
+            app.ActivityLog = mbdc.ActivityLogPanel();
+            app.ProgressReporter_ = mbdc.ProgressReporter();
+            app.ProgressReporter_.setTask('MBD Copilot Session', 0);
+            app.ProgressReporter_.addMilestone('Initialization', 'completed');
+            app.updateProgressDisplay();
         end
 
         function postWelcome(app)
@@ -426,6 +602,9 @@ classdef MBDCopilot < handle
             % Log to debug window (if open)
             app.onDebugEvent(ev);
 
+            % Log to activity log (right sidebar)
+            app.logEventToActivityLog(ev);
+
             switch ev.type
                 case 'assistantText'
                     if isfield(ev, 'text')
@@ -446,10 +625,22 @@ classdef MBDCopilot < handle
                 case 'error'
                     if isfield(ev, 'message')
                         app.chatAppend('system', ['Error: ' ev.message]);
-                        app.setStatus(['Error: ' ev.message]);
+                        app.setStatus(['Error: ' ev.message], 'error');
                     end
                 case 'done'
-                    app.setStatus('Ready');
+                    app.setStatus('Ready', 'connected');
+                case 'llmConnected'
+                    app.updateConnectionStatus('llm', 'connected');
+                case 'llmDisconnected'
+                    app.updateConnectionStatus('llm', 'disconnected');
+                case 'llmError'
+                    app.updateConnectionStatus('llm', 'error');
+                case 'mcpConnected'
+                    app.updateConnectionStatus('mcp', 'connected');
+                case 'mcpDisconnected'
+                    app.updateConnectionStatus('mcp', 'disconnected');
+                case 'mcpError'
+                    app.updateConnectionStatus('mcp', 'error');
             end
             drawnow limitrate
         end
@@ -506,6 +697,46 @@ classdef MBDCopilot < handle
             app.chatClear();
             app.chatAppend('system', 'New session started.');
             app.updateSessionList();
+        end
+
+        function onShowSessionHistory(app)
+            % Show session history in a popup list
+            sessions = app.SessionMgr.listSessions();
+            if isempty(sessions)
+                uialert(app.UIFigure, 'No session history found.', 'Session History');
+                return;
+            end
+
+            % Convert to string array for listdlg
+            sessionNames = strings(length(sessions), 1);
+            for i = 1:length(sessions)
+                sessionNames(i) = string(sessions(i).sessionId);
+            end
+
+            % Create selection dialog
+            [selection, confirmed] = listdlg(...
+                'PromptString', 'Select a session:', ...
+                'SelectionMode', 'single', ...
+                'ListString', sessionNames, ...
+                'ListSize', [300, 200], ...
+                'CancelString', 'Cancel');
+
+            if confirmed && selection > 0
+                % Save current session first
+                if ~isempty(app.Session) && app.Session.messageCount() > 0
+                    app.SessionMgr.saveSession(app.Session);
+                end
+
+                % Load selected session
+                sessionId = sessions(selection).sessionId;
+                app.Session = app.SessionMgr.loadSession(sessionId);
+                app.AgentLoop_.Session = app.Session;
+
+                % Update UI
+                app.chatClear();
+                app.chatAppend('system', sprintf('Loaded session: %s', char(sessionId)));
+                app.updateSessionList();
+            end
         end
 
         function onSessionSelected(app)
@@ -836,8 +1067,7 @@ classdef MBDCopilot < handle
             app.SessionList.BackgroundColor = c.sidebarBg;
             app.DeleteSessionBtn.FontColor = c.error;
             app.DeleteSessionBtn.BackgroundColor = c.buttonBg;
-            app.SettingsBtn.FontColor = c.textTertiary;
-            app.SettingsBtn.BackgroundColor = c.buttonBg;
+            app.SettingsBtn.BackgroundColor = 'transparent';
 
             % Update chat area
             app.ChatPanel.BackgroundColor = c.chatBg;
@@ -954,13 +1184,197 @@ classdef MBDCopilot < handle
             drawnow;
         end
 
-        function setStatus(app, txt)
+        function setStatus(app, txt, severity)
+        % setStatus  Update status label text and optionally color.
+        %   severity: 'connected' (green), 'disconnected' (red), 'error' (red),
+        %             'waiting' (yellow), or 'ready' (default dim)
+            if nargin < 3, severity = 'ready'; end
+
             try
                 if isempty(app.StatusLabel) || ~isvalid(app.StatusLabel), return; end
                 app.StatusLabel.Text = char(txt);
+
+                % Set color based on severity
+                switch severity
+                    case 'connected'
+                        app.StatusLabel.FontColor = [0.30 0.80 0.50];  % Green
+                    case {'disconnected', 'error'}
+                        app.StatusLabel.FontColor = [0.90 0.50 0.50];  % Red
+                    case 'waiting'
+                        app.StatusLabel.FontColor = [0.90 0.70 0.30];  % Yellow
+                    otherwise
+                        app.StatusLabel.FontColor = app.ThemeColors.textDim;
+                end
+
                 drawnow limitrate
             catch
                 % Silently ignore status update errors
+            end
+        end
+
+        function updateConnectionStatus(app, connectionType, status)
+        % updateConnectionStatus  Update LLM/MCP connection status display.
+        %   connectionType: 'llm' or 'mcp'
+        %   status: 'connected', 'disconnected', or 'error'
+            if isempty(app.AgentLoop_), return; end
+
+            % Update the appropriate status property
+            if strcmp(connectionType, 'llm')
+                app.AgentLoop_.LLMStatus = status;
+            else
+                app.AgentLoop_.MCPStatus = status;
+            end
+
+            % Build composite status string
+            llmStatus = app.AgentLoop_.LLMStatus;
+            mcpStatus = app.AgentLoop_.MCPStatus;
+
+            llmStr = 'LLM: ';
+            switch llmStatus
+                case 'connected', llmStr = [llmStr '✓ 已连接']; %#ok<AGROW>
+                case 'disconnected', llmStr = [llmStr '✗ 已断开']; %#ok<AGROW>
+                case 'error', llmStr = [llmStr '⚠ 错误']; %#ok<AGROW>
+                otherwise, llmStr = [llmStr '? 未知']; %#ok<AGROW>
+            end
+
+            mcpStr = 'MCP: ';
+            switch mcpStatus
+                case 'connected', mcpStr = [mcpStr '✓ 已连接']; %#ok<AGROW>
+                case 'disconnected', mcpStr = [mcpStr '✗ 已断开']; %#ok<AGROW>
+                case 'error', mcpStr = [mcpStr '⚠ 错误']; %#ok<AGROW>
+                otherwise, mcpStr = [mcpStr '? 未知']; %#ok<AGROW>
+            end
+
+            statusText = [llmStr, ' | ', mcpStr];
+
+            % Determine worst-case color
+            if strcmp(llmStatus, 'error') || strcmp(mcpStatus, 'error')
+                app.setStatus(statusText, 'error');
+            elseif strcmp(llmStatus, 'disconnected') || strcmp(mcpStatus, 'disconnected')
+                app.setStatus(statusText, 'disconnected');
+            elseif strcmp(llmStatus, 'connected') && strcmp(mcpStatus, 'connected')
+                app.setStatus(statusText, 'connected');
+            else
+                app.setStatus(statusText);
+            end
+        end
+
+        function updateProgressDisplay(app)
+        % updateProgressDisplay  Update the progress text area in right sidebar.
+            if isempty(app.ProgressReporter_) || ~isvalid(app.ProgressReporter_)
+                return;
+            end
+            if isempty(app.ProgressText) || ~isvalid(app.ProgressText)
+                return;
+            end
+
+            try
+                report = app.ProgressReporter_.getFormattedReport();
+                app.ProgressText.Value = report;
+            catch
+                % Silently ignore
+            end
+        end
+
+        function logEventToActivityLog(app, ev)
+        % logEventToActivityLog  Log an event to the activity log panel.
+            if isempty(app.ActivityLog) || ~isvalid(app.ActivityLog)
+                return;
+            end
+
+            try
+                switch ev.type
+                    case 'thinking'
+                        if isfield(ev, 'message')
+                            app.ActivityLog.appendLog('THOUGHT', ev.message);
+                        else
+                            app.ActivityLog.appendLog('THOUGHT', 'Processing...');
+                        end
+
+                    case 'toolCall'
+                        if isfield(ev, 'toolName')
+                            argsStr = '';
+                            if isfield(ev, 'toolInput') && ~isempty(fieldnames(ev.toolInput))
+                                argsStr = jsonencode(ev.toolInput);
+                            end
+                            app.ActivityLog.appendLog('TOOL_CALL', ...
+                                sprintf('%s %s', ev.toolName, argsStr));
+                        end
+
+                    case 'toolResult'
+                        if isfield(ev, 'toolName')
+                            status = 'OK';
+                            if isfield(ev, 'isError') && ev.isError
+                                status = 'ERROR';
+                            end
+                            resultStr = '';
+                            if isfield(ev, 'result')
+                                resultStr = ev.result;
+                                if length(resultStr) > 200
+                                    resultStr = [resultStr(1:200), '...'];
+                                end
+                            end
+                            app.ActivityLog.appendLog('TOOL_RESULT', ...
+                                sprintf('[%s] %s: %s', status, ev.toolName, resultStr));
+                        end
+
+                    case 'assistantText'
+                        if isfield(ev, 'text')
+                            txt = ev.text;
+                            if length(txt) > 200
+                                txt = [txt(1:200), '...'];
+                            end
+                            app.ActivityLog.appendLog('RESPONSE', txt);
+                        end
+
+                    case 'error'
+                        if isfield(ev, 'message')
+                            app.ActivityLog.appendLog('ERROR', ev.message);
+                        end
+
+                    case 'statusUpdate'
+                        if isfield(ev, 'message')
+                            app.ActivityLog.appendLog('STATUS', ev.message);
+                        end
+
+                    case 'llmConnected'
+                        app.ActivityLog.appendLog('STATUS', 'LLM connected');
+
+                    case 'llmDisconnected'
+                        app.ActivityLog.appendLog('STATUS', 'LLM disconnected');
+
+                    case 'mcpConnected'
+                        app.ActivityLog.appendLog('STATUS', 'MCP connected');
+
+                    case 'mcpDisconnected'
+                        app.ActivityLog.appendLog('STATUS', 'MCP disconnected');
+
+                    case 'done'
+                        app.ActivityLog.appendLog('STATUS', 'Session complete');
+                end
+
+                % Update the log display
+                app.updateActivityLog();
+            catch
+                % Silently ignore
+            end
+        end
+
+        function updateActivityLog(app)
+        % updateActivityLog  Update the activity log text area in right sidebar.
+            if isempty(app.ActivityLog) || ~isvalid(app.ActivityLog)
+                return;
+            end
+            if isempty(app.LogTextArea) || ~isvalid(app.LogTextArea)
+                return;
+            end
+
+            try
+                logText = app.ActivityLog.getFormattedLogLimited(200);
+                app.LogTextArea.Value = logText;
+                drawnow;
+            catch
+                % Silently ignore
             end
         end
 
@@ -984,46 +1398,11 @@ classdef MBDCopilot < handle
             % Get all saved sessions
             sessions = app.SessionMgr.listSessions();
 
+            % Update tooltip with session count
             if isempty(sessions)
-                app.SessionList.Items = {sprintf('Session %s (current)', char(app.Session.SessionId))};
-                return;
-            end
-
-            % Build list items with session info
-            items = cell(1, numel(sessions));
-            for k = 1:numel(sessions)
-                sid = char(sessions(k).sessionId);
-                % Remove 'sess_' prefix for display
-                if startsWith(sid, 'sess_')
-                    sid = sid(6:end);
-                end
-
-                % Format: "Session <id> - <date> (<count> msgs)"
-                dateStr = char(sessions(k).createdAt);
-                if contains(dateStr, 'T')
-                    dateStr = strrep(dateStr, 'T', ' ');
-                end
-                if length(dateStr) > 16
-                    dateStr = dateStr(1:16);
-                end
-
-                msgCount = sessions(k).messageCount;
-                items{k} = sprintf('Session %s - %s (%d msgs)', sid, dateStr, msgCount);
-
-                % Mark current session
-                if strcmp(sessions(k).sessionId, char(app.Session.SessionId))
-                    items{k} = [items{k}, ' [ACTIVE]'];
-                end
-            end
-
-            app.SessionList.Items = items;
-
-            % Select current session
-            for k = 1:numel(items)
-                if contains(items{k}, '[ACTIVE]')
-                    app.SessionList.Value = items{k};
-                    break;
-                end
+                app.SessionList.Tooltip = 'Session History (0 sessions)';
+            else
+                app.SessionList.Tooltip = sprintf('Session History (%d sessions)', numel(sessions));
             end
         end
 
