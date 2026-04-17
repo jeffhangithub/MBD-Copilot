@@ -174,7 +174,7 @@ classdef MBDCopilot < handle
                 'BorderType', 'none');
 
             app.SideGrid = uigridlayout(app.SidePanel, [6 2]);
-            app.SideGrid.RowHeight    = {44, 36, '1x', 36, 1, 36};
+            app.SideGrid.RowHeight    = {44, 36, 36, 36, 1, 36};
             app.SideGrid.ColumnWidth  = {'1x', 36};
             app.SideGrid.Padding      = [8 8 8 8];
             app.SideGrid.RowSpacing   = 6;
