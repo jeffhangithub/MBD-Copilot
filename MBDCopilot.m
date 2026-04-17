@@ -47,7 +47,6 @@ classdef MBDCopilot < handle
         TitleLabel      matlab.ui.control.Label
         NewSessionBtn   matlab.ui.control.Button
         SessionList     matlab.ui.control.Button
-        DeleteSessionBtn matlab.ui.control.Button
         SettingsBtn     matlab.ui.control.Button
 
         % Right chat area
@@ -61,8 +60,7 @@ classdef MBDCopilot < handle
         AttachModelBtn  matlab.ui.control.Button
         StatusLabel     matlab.ui.control.Label
 
-        % Right sidebar
-        RightPanel      matlab.ui.container.Panel
+        % Tab group (in sidebar)
         RightTabGroup   matlab.ui.container.TabGroup
         RoleDropDown   matlab.ui.control.DropDown
         ProgressText   matlab.ui.control.TextArea
@@ -154,8 +152,8 @@ classdef MBDCopilot < handle
             end
             app.UIFigure.CloseRequestFcn = @(~,~) app.onClose();
 
-            app.MainGrid = uigridlayout(app.UIFigure, [1 3]);
-            app.MainGrid.ColumnWidth  = {220, '1x', 280};
+            app.MainGrid = uigridlayout(app.UIFigure, [1 2]);
+            app.MainGrid.ColumnWidth  = {220, '1x'};
             app.MainGrid.RowHeight    = {'1x'};
             app.MainGrid.Padding      = [0 0 0 0];
             app.MainGrid.ColumnSpacing = 0;
@@ -163,8 +161,6 @@ classdef MBDCopilot < handle
 
             app.buildSidebar();
             app.buildChatArea();
-            app.buildRightSidebar();
-        end
 
         function buildSidebar(app)
             c = app.ThemeColors;
@@ -173,74 +169,85 @@ classdef MBDCopilot < handle
                 'BackgroundColor', c.sidebarBg, ...
                 'BorderType', 'none');
 
-            app.SideGrid = uigridlayout(app.SidePanel, [6 2]);
-            app.SideGrid.RowHeight    = {44, 36, 36, 36, 1, 36};
-            app.SideGrid.ColumnWidth  = {'1x', 36};
-            app.SideGrid.Padding      = [8 8 8 8];
-            app.SideGrid.RowSpacing   = 6;
+            % SideGrid: Row 1 = title + icons, Row 2 = tabs, Row 3 = spacer, Row 4 = Debug
+            app.SideGrid = uigridlayout(app.SidePanel, [4 4]);
+            app.SideGrid.RowHeight = {36, '1x', 8, 36};
+            app.SideGrid.ColumnWidth = {120, 36, 36, 36};
+            app.SideGrid.Padding = [8 4 8 4];
+            app.SideGrid.RowSpacing = 2;
             app.SideGrid.ColumnSpacing = 4;
             app.SideGrid.BackgroundColor = c.sidebarBg;
 
-            % Title (left column)
+            % Title (column 1, row 1)
             app.TitleLabel = uilabel(app.SideGrid, ...
                 'Text',      'MBD Copilot', ...
                 'FontSize',  15, ...
                 'FontWeight','bold', ...
                 'FontColor', c.textPrimary, ...
                 'HorizontalAlignment', 'left');
+            app.TitleLabel.Layout.Row = 1;
+            app.TitleLabel.Layout.Column = 1;
 
-            % Settings gear icon (right column)
+            % Settings gear icon (column 2, row 1)
             app.SettingsBtn = uibutton(app.SideGrid, 'push', ...
                 'Text',             '⚙', ...
                 'FontSize',         14, ...
                 'FontColor',        c.textTertiary, ...
                 'Tooltip',          'Settings', ...
                 'ButtonPushedFcn',  @(~,~) app.openSettings());
+            app.SettingsBtn.Layout.Row = 1;
+            app.SettingsBtn.Layout.Column = 2;
 
-            % New session button - small square icon in column 2
+            % + New Session icon (column 3, row 1)
             app.NewSessionBtn = uibutton(app.SideGrid, 'push', ...
                 'Text',             '+', ...
                 'FontSize',         14, ...
                 'FontColor',        c.textSecondary, ...
                 'Tooltip',          'New Session', ...
                 'ButtonPushedFcn',  @(~,~) app.onNewSession());
-            app.NewSessionBtn.Layout.Row = 2;
-            app.NewSessionBtn.Layout.Column = 2;
+            app.NewSessionBtn.Layout.Row = 1;
+            app.NewSessionBtn.Layout.Column = 3;
 
-            % Session history icon - small square icon in column 2
+            % Session History icon (column 4, row 1)
             app.SessionList = uibutton(app.SideGrid, 'push', ...
                 'Text',             '📋', ...
                 'FontSize',         12, ...
                 'FontColor',        c.textSecondary, ...
                 'Tooltip',          'Session History', ...
                 'ButtonPushedFcn',  @(~,~) app.onShowSessionHistory());
-            app.SessionList.Layout.Row = 3;
-            app.SessionList.Layout.Column = 2;
+            app.SessionList.Layout.Row = 1;
+            app.SessionList.Layout.Column = 4;
 
-            % Delete session button
-            app.DeleteSessionBtn = uibutton(app.SideGrid, 'push', ...
-                'Text',             'Delete Session', ...
-                'FontSize',         10, ...
-                'FontColor',        c.error, ...
-                'BackgroundColor',  c.buttonBg, ...
-                'ButtonPushedFcn',  @(~,~) app.onDeleteSession());
-            app.DeleteSessionBtn.Layout.Row = 4;
-            app.DeleteSessionBtn.Layout.Column = [1 2];
+            % Role/Progress/Log Tab Group (row 2, spanning all columns)
+            app.RightTabGroup = uitabgroup(app.SideGrid);
+            app.RightTabGroup.TabLocation = 'top';
+            app.RightTabGroup.Layout.Row = 2;
+            app.RightTabGroup.Layout.Column = [1 4];
 
-            % Divider (empty panel)
-            dividerPanel = uipanel(app.SideGrid, 'BackgroundColor', c.divider, 'BorderType','none');
-            dividerPanel.Layout.Row = 5;
-            dividerPanel.Layout.Column = [1 2];
+            % Tab 1: Role
+            tab1 = uitab(app.RightTabGroup, 'Title', 'Role');
+            tab1.BackgroundColor = c.sidebarBg;
+            app.buildRoleTab(tab1);
 
-            % Debug button
+            % Tab 2: Progress
+            tab2 = uitab(app.RightTabGroup, 'Title', 'Progress');
+            tab2.BackgroundColor = c.sidebarBg;
+            app.buildProgressTab(tab2);
+
+            % Tab 3: Log
+            tab3 = uitab(app.RightTabGroup, 'Title', 'Log');
+            tab3.BackgroundColor = c.sidebarBg;
+            app.buildLogTab(tab3);
+
+            % Debug button (row 4)
             app.DebugBtn = uibutton(app.SideGrid, 'push', ...
                 'Text',             'Debug Window', ...
                 'FontSize',         11, ...
                 'FontColor',        c.textTertiary, ...
                 'BackgroundColor',  c.buttonBg, ...
                 'ButtonPushedFcn',  @(~,~) app.toggleDebugWindow());
-            app.DebugBtn.Layout.Row = 6;
-            app.DebugBtn.Layout.Column = [1 2];
+            app.DebugBtn.Layout.Row = 4;
+            app.DebugBtn.Layout.Column = [1 4];
         end
 
         function buildChatArea(app)
@@ -332,33 +339,6 @@ classdef MBDCopilot < handle
                 'FontSize',  10, ...
                 'FontColor', c.textDim, ...
                 'HorizontalAlignment', 'left');
-        end
-
-        function buildRightSidebar(app)
-            c = app.ThemeColors;
-
-            app.RightPanel = uipanel(app.MainGrid, ...
-                'BackgroundColor', c.sidebarBg, ...
-                'BorderType', 'none');
-
-            % Tab group for right sidebar
-            app.RightTabGroup = uitabgroup(app.RightPanel);
-            app.RightTabGroup.TabLocation = 'top';
-
-            % Tab 1: Role Selection
-            tab1 = uitab(app.RightTabGroup, 'Title', 'Role');
-            tab1.BackgroundColor = c.sidebarBg;
-            app.buildRoleTab(tab1);
-
-            % Tab 2: Progress
-            tab2 = uitab(app.RightTabGroup, 'Title', 'Progress');
-            tab2.BackgroundColor = c.sidebarBg;
-            app.buildProgressTab(tab2);
-
-            % Tab 3: Activity Log
-            tab3 = uitab(app.RightTabGroup, 'Title', 'Log');
-            tab3.BackgroundColor = c.sidebarBg;
-            app.buildLogTab(tab3);
         end
 
         function buildRoleTab(app, parent)
@@ -695,40 +675,107 @@ classdef MBDCopilot < handle
         end
 
         function onShowSessionHistory(app)
-            % Show session history in a popup list
+            % Show session history in a popup with right-click delete
             sessions = app.SessionMgr.listSessions();
             if isempty(sessions)
                 uialert(app.UIFigure, 'No session history found.', 'Session History');
                 return;
             end
 
-            % Convert to string array for listdlg
-            sessionNames = strings(length(sessions), 1);
+            % Create dialog
+            dlg = dialog('Name', 'Session History', 'Position', [500 400 350 300]);
+            movegui(dlg);
+
+            % Create listbox with sessions
+            sessionNames = cell(length(sessions), 1);
             for i = 1:length(sessions)
-                sessionNames(i) = string(sessions(i).sessionId);
+                sid = char(sessions(i).sessionId);
+                if startsWith(sid, 'sess_')
+                    sid = sid(6:end);
+                end
+                sessionNames{i} = sprintf('%s (%d msgs)', sid, sessions(i).messageCount);
             end
 
-            % Create selection dialog
-            [selection, confirmed] = listdlg(...
-                'PromptString', 'Select a session:', ...
-                'SelectionMode', 'single', ...
-                'ListString', sessionNames, ...
-                'ListSize', [300, 200], ...
-                'CancelString', 'Cancel');
+            lst = uicontrol(dlg, 'Style', 'listbox', ...
+                'String', sessionNames, ...
+                'Position', [20 60 310 200], ...
+                'FontSize', 10, ...
+                'Min', 1, 'Max', 1, ...
+                'Value', 1);
 
-            if confirmed && selection > 0
-                % Save current session first
+            % Context menu for delete
+            cmenu = uicontextmenu(lst);
+            lst.UIContextMenu = cmenu;
+            uimenu(cmenu, 'Label', 'Delete Session', ...
+                'Callback', @(~,~) deleteSelectedSession(lst, sessions, app));
+            uimenu(cmenu, 'Label', 'Load Session', ...
+                'Callback', @(~,~) loadSelectedSession(lst, sessions, app, dlg));
+
+            % Buttons
+            uicontrol(dlg, 'Style', 'pushbutton', ...
+                'String', 'Load', ...
+                'Position', [20 25 80 25], ...
+                'Callback', @(~,~) loadSelectedSession(lst, sessions, app, dlg));
+
+            uicontrol(dlg, 'Style', 'pushbutton', ...
+                'String', 'Delete', ...
+                'Position', [110 25 80 25], ...
+                'Callback', @(~,~) deleteSelectedSession(lst, sessions, app));
+
+            uicontrol(dlg, 'Style', 'pushbutton', ...
+                'String', 'Close', ...
+                'Position', [250 25 80 25], ...
+                'Callback', 'delete(gcf)');
+
+            % Nested functions for callbacks
+            function loadSelectedSession(lst, sessions, app, dlg)
+                idx = get(lst, 'Value');
+                if idx < 1 || idx > length(sessions), return; end
+
+                % Save current session
                 if ~isempty(app.Session) && app.Session.messageCount() > 0
                     app.SessionMgr.saveSession(app.Session);
                 end
 
                 % Load selected session
-                sessionId = sessions(selection).sessionId;
+                sessionId = sessions(idx).sessionId;
                 app.Session = app.SessionMgr.loadSession(sessionId);
                 app.AgentLoop_.Session = app.Session;
 
                 % Update UI
                 app.chatClear();
+                app.chatAppend('system', sprintf('Loaded session: %s', char(sessionId)));
+                delete(dlg);
+            end
+
+            function deleteSelectedSession(lst, sessions, app)
+                idx = get(lst, 'Value');
+                if idx < 1 || idx > length(sessions), return; end
+
+                sessionId = sessions(idx).sessionId;
+                choice = questdlg(sprintf('Delete session %s?', char(sessionId)), ...
+                    'Delete Session', 'Delete', 'Cancel', 'Cancel');
+
+                if strcmp(choice, 'Delete')
+                    app.SessionMgr.deleteSession(sessionId);
+                    % Refresh list
+                    sessions = app.SessionMgr.listSessions();
+                    if isempty(sessions)
+                        delete(dlg);
+                        return;
+                    end
+                    sessionNames = cell(length(sessions), 1);
+                    for i = 1:length(sessions)
+                        sid = char(sessions(i).sessionId);
+                        if startsWith(sid, 'sess_')
+                            sid = sid(6:end);
+                        end
+                        sessionNames{i} = sprintf('%s (%d msgs)', sid, sessions(i).messageCount);
+                    end
+                    set(lst, 'String', sessionNames, 'Value', min(idx, length(sessions)));
+                end
+            end
+        end
                 app.chatAppend('system', sprintf('Loaded session: %s', char(sessionId)));
                 app.updateSessionList();
             end
@@ -767,49 +814,6 @@ classdef MBDCopilot < handle
                     app.chatAppend('system', sprintf('Switched to session %s', sessionId));
                 catch ME
                     app.chatAppend('system', sprintf('Failed to load session: %s', ME.message));
-                end
-            end
-        end
-
-        function onDeleteSession(app)
-            % Delete selected session
-            if isempty(app.SessionList.Value)
-                uialert(app.UIFigure, 'Please select a session to delete.', 'No Selection');
-                return;
-            end
-
-            % Extract session ID from list item
-            selectedItem = app.SessionList.Value;
-            tokens = split(selectedItem, ' ');
-            if numel(tokens) >= 2
-                sessionId = tokens{2};
-
-                % Confirm deletion
-                sel = uiconfirm(app.UIFigure, ...
-                    sprintf('Delete session %s? This cannot be undone.', sessionId), ...
-                    'Delete Session', ...
-                    'Options', {'Delete', 'Cancel'}, ...
-                    'DefaultOption', 2, 'CancelOption', 2, ...
-                    'Icon', 'warning');
-
-                if strcmp(sel, 'Delete')
-                    try
-                        % Don't delete current session
-                        if strcmp(sessionId, char(app.Session.SessionId))
-                            uialert(app.UIFigure, ...
-                                'Cannot delete the current active session. Switch to another session first.', ...
-                                'Cannot Delete');
-                            return;
-                        end
-
-                        app.SessionMgr.deleteSession(sessionId);
-                        app.updateSessionList();
-                        app.chatAppend('system', sprintf('Deleted session %s', sessionId));
-                    catch ME
-                        uialert(app.UIFigure, ...
-                            sprintf('Failed to delete session: %s', ME.message), ...
-                            'Delete Failed', 'Icon', 'error');
-                    end
                 end
             end
         end
@@ -1060,8 +1064,6 @@ classdef MBDCopilot < handle
             app.NewSessionBtn.BackgroundColor = c.buttonBg;
             app.SessionList.FontColor = c.textSecondary;
             app.SessionList.BackgroundColor = c.sidebarBg;
-            app.DeleteSessionBtn.FontColor = c.error;
-            app.DeleteSessionBtn.BackgroundColor = c.buttonBg;
 
             % Update chat area
             app.ChatPanel.BackgroundColor = c.chatBg;
