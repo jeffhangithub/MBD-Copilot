@@ -305,16 +305,6 @@ body.light-theme .msg-bubble pre {
   color: #d4d4d4;
   white-space: pre;
 }
-
-/* Simulink block highlighting */
-.simulink-block {
-  background-color: rgba(86, 156, 214, 0.3);
-  color: #569cd6;
-  padding: 1px 4px;
-  border-radius: 3px;
-  font-weight: 500;
-  transition: background-color 0.2s, color 0.2s;
-}
 </style>
 </head>
 <body>
@@ -345,9 +335,6 @@ function appendMessage(role, text) {
 
   container.appendChild(row);
   scrollToBottom();
-
-  // Add hover handlers for block highlighting
-  addBlockHoverHandlers();
 }
 
 function appendToolCall(toolName, args, result, isError) {
@@ -466,53 +453,9 @@ function formatText(text) {
   s = s.replace(/`([^`]+)`/g, '<code>$1</code>');
   // Bold **...**
   s = s.replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>');
-  // Highlight Simulink block names with special formatting
-  s = highlightBlockNames(s);
   // Newlines
   s = s.replace(/\n/g, '<br>');
   return s;
-}
-
-// Highlight Simulink block/component names
-function highlightBlockNames(text) {
-  // Common Simulink block types and patterns
-  const blockPatterns = [
-    // Block types
-    /\b(Gain|Sum|Integrator|Derivative|Product|Divide|Add|Subtract|Multiply)\b/g,
-    // Common patterns like 'Subsystem: name' or 'Block: path'
-    /((?:Subsystem|Block):\s*)([\w\/]+)/g,
-    // MATLAB/Simulink paths like 'model/subsystem/block'
-    /((?:model\/|simulink\/|bdroot\()/i)([^\s,\)]+)/gi,
-    // Port names like 'In1', 'Out1', 'Signal'
-    /\b(In\d+|Out\d+|Signal\d*)\b/g
-  ];
-
-  // Replace with styled spans
-  text = text.replace(/\b(Gain|Sum|Integrator|Derivative|Product|Divide|Add|Subtract|Multiply)\b/g,
-    '<span class="simulink-block" title="Simulink block">$1</span>');
-
-  text = text.replace(/((?:Subsystem|Block):\s*)([\w\/]+)/g,
-    '$1<span class="simulink-block" title="Simulink component">$2</span>');
-
-  return text;
-}
-
-// Store highlighted blocks for MATLAB callback
-window.highlightedBlocks = [];
-
-function addBlockHoverHandlers() {
-  document.querySelectorAll('.simulink-block').forEach(block => {
-    block.addEventListener('mouseenter', function() {
-      this.style.backgroundColor = '#569cd6';
-      this.style.color = '#ffffff';
-      this.style.cursor = 'pointer';
-      window.highlightedBlocks.push(this.textContent);
-    });
-    block.addEventListener('mouseleave', function() {
-      this.style.backgroundColor = 'rgba(86, 156, 214, 0.3)';
-      this.style.color = '#569cd6';
-    });
-  });
 }
 
 // ── MATLAB bridge: receive calls from MATLAB ──

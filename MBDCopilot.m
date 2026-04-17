@@ -25,6 +25,17 @@ classdef MBDCopilot < handle
 %   % or
 %   app = MBDCopilot();
 
+    % ════════════════════════════════════════════════════════════════════
+    % ════════════════════════════════════════════════════════════════════
+    % ════════════════════════════════════════════════════════════════════
+    % 单例模式：确保只有一个实例
+    properties (Constant, Access = private)
+        globalAppInstance = []  % 全局单一实例
+    end
+    % ════════════════════════════════════════════════════════════════════
+    % ════════════════════════════════════════════════════════════════════
+    % ════════════════════════════════════════════════════════════════════
+
     properties (Access = private)
         % ── UI ──────────────────────────────────────────────────────────
         UIFigure        matlab.ui.Figure
@@ -1446,6 +1457,14 @@ classdef MBDCopilot < handle
             end
         end
 
+        function closeAllInstances()
+        % closeAllInstances  Close all MBD Copilot windows
+            figs = findall(0, 'Type', 'figure', 'Name', 'MBD Copilot');
+            for i = 1:numel(figs)
+                try delete(figs(i)); end
+            end
+        end
+
         function app = run(varargin)
         % run  Launch MBD Copilot
         %   MBDCopilot.run()                - Opens as docked panel (default)
@@ -1453,6 +1472,26 @@ classdef MBDCopilot < handle
 
             % Ensure src path is available
             MBDCopilot.addSrcPath();
+
+            % Check if already running
+            existingFigs = findall(0, 'Type', 'figure', 'Name', 'MBD Copilot');
+            if ~isempty(existingFigs)
+                % Ask user if they want to close existing instance
+                answer = questdlg(...
+                    'MBD Copilot is already running. Close existing window and open new one?',...
+                    'MBD Copilot Already Running',...
+                    'Yes, Close and Reopen', 'Cancel', 'Cancel');
+
+                if strcmp(answer, 'Cancel')
+                    disp('MBD Copilot launch cancelled.');
+                    app = [];
+                    return;
+                end
+
+                % Close existing instances
+                MBDCopilot.closeAllInstances();
+                pause(0.3);  % Wait for cleanup
+            end
 
             docked = true;  % Default to docked
             if nargin > 0 && strcmpi(varargin{1}, 'standalone')
