@@ -65,12 +65,12 @@ classdef MBDCopilot < handle
         RoleDropDown   matlab.ui.control.DropDown
         ProgressText   matlab.ui.control.TextArea
         LogTextArea    matlab.ui.control.TextArea
-        RoleManager_   mbdc.RoleManager
+        RoleManager_
 
         % ── Backend ─────────────────────────────────────────────────────
-        Session         mbdc.ConversationSession
-        SessionMgr      mbdc.SessionManager
-        AgentLoop_      mbdc.AgentLoop      % underscore avoids name clash
+        Session
+        SessionMgr
+        AgentLoop_      % underscore avoids name clash
         IsProcessing    logical = false
         IsInitializing  logical = true      % blocks input during initBackend
 
@@ -80,8 +80,8 @@ classdef MBDCopilot < handle
         DebugBtn        matlab.ui.control.Button
 
         % ── Right Sidebar Components ──────────────────────────────────
-        ActivityLog     mbdc.ActivityLogPanel
-        ProgressReporter_ mbdc.ProgressReporter
+        ActivityLog
+        ProgressReporter_
 
         % ── Resources ───────────────────────────────────────────────────
         ResourceDir     string
@@ -92,6 +92,9 @@ classdef MBDCopilot < handle
     methods
 
         function app = MBDCopilot(varargin)
+            % Ensure src folder is in path
+            MBDCopilot.addSrcPath();
+
             % Parse docked option
             p = inputParser;
             p.addParameter('Docked', true, @islogical);
@@ -161,6 +164,7 @@ classdef MBDCopilot < handle
 
             app.buildSidebar();
             app.buildChatArea();
+        end
 
         function buildSidebar(app)
             c = app.ThemeColors;
@@ -773,47 +777,6 @@ classdef MBDCopilot < handle
                         sessionNames{i} = sprintf('%s (%d msgs)', sid, sessions(i).messageCount);
                     end
                     set(lst, 'String', sessionNames, 'Value', min(idx, length(sessions)));
-                end
-            end
-        end
-                app.chatAppend('system', sprintf('Loaded session: %s', char(sessionId)));
-                app.updateSessionList();
-            end
-        end
-
-        function onSessionSelected(app)
-            % Switch to selected session
-            if isempty(app.SessionList.Value)
-                return;
-            end
-
-            % Save current session first
-            if ~isempty(app.Session) && app.Session.messageCount() > 0
-                try
-                    app.SessionMgr.saveSession(app.Session);
-                catch ME
-                    fprintf('Warning: Failed to save current session: %s\n', ME.message);
-                end
-            end
-
-            % Extract session ID from list item
-            selectedItem = app.SessionList.Value;
-            % Format is "Session <id> - <date> (<count> msgs)"
-            tokens = split(selectedItem, ' ');
-            if numel(tokens) >= 2
-                sessionId = tokens{2};
-
-                try
-                    % Load selected session
-                    app.Session = app.SessionMgr.loadSession(sessionId);
-                    app.AgentLoop_.Session = app.Session;
-
-                    % Rebuild chat UI from session messages
-                    app.chatClear();
-                    app.rebuildChatFromSession();
-                    app.chatAppend('system', sprintf('Switched to session %s', sessionId));
-                catch ME
-                    app.chatAppend('system', sprintf('Failed to load session: %s', ME.message));
                 end
             end
         end
