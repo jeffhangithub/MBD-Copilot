@@ -49,6 +49,9 @@ classdef AgentLoop < handle
         Session     mbdc.ConversationSession
         OnEvent     function_handle = @(~)[]  % unified event callback
         MaxToolRounds int32 = 20        % safety limit on tool-call iterations
+        % Connection status properties
+        LLMStatus   string = "disconnected"  % "connected" | "disconnected" | "error"
+        MCPStatus   string = "disconnected"  % "connected" | "disconnected" | "error"
     end
 
     properties (SetAccess = private)
@@ -218,6 +221,34 @@ classdef AgentLoop < handle
             finalResult.totalSteps = step;
             finalResult.finalText = finalText;
             finalResult.isComplete = isComplete;
+        end
+
+        function setLLMStatus(obj, status)
+        % setLLMStatus  Set LLM connection status and emit event.
+        %   status: "connected" | "disconnected" | "error"
+            obj.LLMStatus = status;
+            switch status
+                case "connected"
+                    obj.emit('llmConnected', struct('status', status));
+                case "disconnected"
+                    obj.emit('llmDisconnected', struct('status', status));
+                case "error"
+                    obj.emit('llmError', struct('status', status));
+            end
+        end
+
+        function setMCPStatus(obj, status)
+        % setMCPStatus  Set MCP connection status and emit event.
+        %   status: "connected" | "disconnected" | "error"
+            obj.MCPStatus = status;
+            switch status
+                case "connected"
+                    obj.emit('mcpConnected', struct('status', status));
+                case "disconnected"
+                    obj.emit('mcpDisconnected', struct('status', status));
+                case "error"
+                    obj.emit('mcpError', struct('status', status));
+            end
         end
 
     end % public

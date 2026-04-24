@@ -24,7 +24,15 @@
       "mcp__matlab__check_matlab_code",
       "WebFetch(domain:minimax-algeng-chat-tts.oss-cn-wulanchabu.aliyuncs.com)",
       "Bash(taskkill /F /IM MATLAB.exe)",
-      "Bash(start \"\" \"C:\\\\Program Files\\\\MATLAB\\\\R2026a\\\\bin\\\\matlab.exe\" -r \"cd 'C:\\\\Users\\\\Administrator\\\\Documents\\\\GitHub\\\\MBD Copilot0410'; addpath\\(genpath\\(pwd\\)\\); MBDCopilot.run\\(\\); pause\")"
+      "Bash(start \"\" \"C:\\\\Program Files\\\\MATLAB\\\\R2026a\\\\bin\\\\matlab.exe\" -r \"cd 'C:\\\\Users\\\\Administrator\\\\Documents\\\\GitHub\\\\MBD Copilot0410'; addpath\\(genpath\\(pwd\\)\\); MBDCopilot.run\\(\\); pause\")",
+      "Bash(git push *)",
+      "Bash(git pull *)",
+      "Bash(ls -la test_*.m)",
+      "mcp__matlab__run_matlab_test_file",
+      "Bash(matlab -batch \"rehash; MBDCopilot.closeAllInstances\\(\\); pause\\(1\\); app = MBDCopilot\\(\\); pause\\(2\\); MBDCopilot.closeAllInstances\\(\\); exit\")",
+      "Bash(matlab -batch \"addpath\\(genpath\\('src'\\)\\); disp\\(path\\); which mbdc.RoleManager\")",
+      "Bash(matlab -batch \"addpath\\(genpath\\('src'\\)\\); which mbdc.RoleManager\")",
+      "Bash(matlab -batch \"MBDCopilot.addSrcPath\\(\\); which mbdc.RoleManager\")"
     ]
   }
 }
